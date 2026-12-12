@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from 'react';
 import {
   ExternalLink,
@@ -73,6 +74,7 @@ export function FloatingAiChatbox({
         savedJobs: savedJobs.map((j) => ({ jobTitle: j.jobTitle })),
         history: messages.slice(-8).map((m) => ({ role: m.role, content: m.content })),
       });
+
       if (!data.reply) {
         throw new Error(data.error || 'Failed to reach Career Assistant.');
       }
@@ -83,6 +85,7 @@ export function FloatingAiChatbox({
         content: data.reply,
         sources: data.sources || [],
       };
+
       await onSendMessage(userMsg, assistantMsg);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to get a response.');
@@ -110,17 +113,21 @@ export function FloatingAiChatbox({
     void askAssistant(input);
   };
 
+  // Circular floating chatbot launcher
   if (!isOpen) {
     return (
       <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40">
         <button
           type="button"
           onClick={() => onToggleOpen(true)}
-          className="inline-flex items-center gap-2.5 px-4 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-medium shadow-lg shadow-violet-950/30 transition-colors whitespace-nowrap"
+          className="group relative flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-br from-violet-500 to-indigo-700 hover:from-violet-400 hover:to-indigo-600 text-white shadow-xl shadow-violet-600/40 hover:shadow-violet-500/60 hover:scale-110 active:scale-95 transition-all duration-300 border border-white/20"
           aria-label="Open AI Career Chatbox"
+          title="Chat with CareerPilot AI"
         >
-          <MessageSquare className="w-4 h-4 shrink-0" />
-          <span>AI Career Chat</span>
+          <MessageSquare className="w-7 h-7 transition-transform duration-300 group-hover:rotate-[-8deg]" />
+
+          {/* Online status indicator */}
+          <span className="absolute w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white dark:border-slate-900 bottom-0.5 right-0.5" />
         </button>
       </div>
     );
