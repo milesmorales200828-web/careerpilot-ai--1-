@@ -1,0 +1,46 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Install Dependencies",
+      "type": "shell",
+      "command": "npm install",
+      "windows": {
+        "command": "npm.cmd install"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Start CareerPilot AI (Dev Server)",
+      "type": "shell",
+      "command": "npm run dev",
+      "windows": {
+        "command": "npm.cmd run dev"
+      },
+      "isBackground": true,
+      "problemMatcher": [],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "Type Check (Lint)",
+      "type": "shell",
+      "command": "npm run lint",
+      "windows": {
+        "command": "npm.cmd run lint"
+      },
+      "problemMatcher": ["$tsc"]
+    },
+    {
+      "label": "Build Production Bundle",
+      "type": "shell",
+      "command": "npm run build",
+      "windows": {
+        "command": "npm.cmd run build"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

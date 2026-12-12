@@ -1,0 +1,307 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Security Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedStringList(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems && (
+        arr.size() == 0 || (arr[0] is string && arr[0].size() <= 200)
+      );
+    }
+
+    function isBoundedSkillList(arr) {
+      return arr is list && arr.size() <= 100 && (
+        arr.size() == 0 || (
+          arr[0] is map &&
+          arr[0].keys().hasAll(['id', 'name', 'category', 'proficiency']) &&
+          arr[0].keys().hasOnly(['id', 'name', 'category', 'proficiency']) &&
+          arr[0].id is string && arr[0].id.size() <= 64 &&
+          arr[0].name is string && arr[0].name.size() <= 100 &&
+          arr[0].category is string && arr[0].category.size() <= 40 &&
+          arr[0].proficiency in ['beginner', 'intermediate', 'advanced']
+        )
+      );
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'userId', 'fullName', 'country', 'state', 'city', 'email',
+        'highestQualification', 'degree', 'specialization', 'institution',
+        'graduationYear', 'employmentStatus', 'workExperienceYears',
+        'experienceSummary', 'interests', 'careerPreferences', 'skills',
+        'profileCompleted', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'userId', 'fullName', 'age', 'country', 'state', 'city', 'email',
+        'highestQualification', 'degree', 'specialization', 'institution',
+        'graduationYear', 'employmentStatus', 'workExperienceYears',
+        'experienceSummary', 'interests', 'careerPreferences', 'skills',
+        'profileCompleted', 'createdAt', 'updatedAt'
+      ]) &&
+      data.userId == userId &&
+      data.userId == request.auth.uid &&
+      isBoundedString(data.fullName, 1, 120) &&
+      (!('age' in data) || data.age == null || (data.age is number && data.age >= 13 && data.age <= 120)) &&
+      isBoundedString(data.country, 0, 100) &&
+      isBoundedString(data.state, 0, 100) &&
+      isBoundedString(data.city, 0, 100) &&
+      isBoundedString(data.email, 0, 180) &&
+      isBoundedString(data.highestQualification, 0, 120) &&
+      isBoundedString(data.degree, 0, 150) &&
+      isBoundedString(data.specialization, 0, 150) &&
+      isBoundedString(data.institution, 0, 180) &&
+      isBoundedString(data.graduationYear, 0, 10) &&
+      isBoundedString(data.employmentStatus, 0, 80) &&
+      data.workExperienceYears is number && data.workExperienceYears >= 0 && data.workExperienceYears <= 70 &&
+      isBoundedString(data.experienceSummary, 0, 2000) &&
+      isBoundedStringList(data.interests, 30) &&
+      isBoundedString(data.careerPreferences, 0, 1000) &&
+      isBoundedSkillList(data.skills) &&
+      data.profileCompleted is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidSavedJob(data, userId, jobId) {
+      return data.keys().hasAll([
+        'id', 'userId', 'jobTitle', 'industry', 'description',
+        'requiredQualifications', 'requiredTechnicalSkills', 'requiredSoftSkills',
+        'experienceRequirement', 'matchingSkills', 'missingSkills',
+        'unassessedSkills', 'eligibilityExplanation', 'matchPercentage',
+        'recommendedNextSteps', 'sourceType', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'userId', 'jobTitle', 'industry', 'description',
+        'requiredQualifications', 'requiredTechnicalSkills', 'requiredSoftSkills',
+        'experienceRequirement', 'matchingSkills', 'missingSkills',
+        'unassessedSkills', 'eligibilityExplanation', 'matchPercentage',
+        'recommendedNextSteps', 'sourceType', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id == jobId &&
+      data.userId == userId &&
+      data.userId == request.auth.uid &&
+      isBoundedString(data.jobTitle, 1, 160) &&
+      isBoundedString(data.industry, 1, 100) &&
+      isBoundedString(data.description, 1, 2500) &&
+      isBoundedStringList(data.requiredQualifications, 20) &&
+      isBoundedStringList(data.requiredTechnicalSkills, 30) &&
+      isBoundedStringList(data.requiredSoftSkills, 20) &&
+      isBoundedString(data.experienceRequirement, 0, 300) &&
+      isBoundedStringList(data.matchingSkills, 40) &&
+      isBoundedStringList(data.missingSkills, 40) &&
+      isBoundedStringList(data.unassessedSkills, 40) &&
+      isBoundedString(data.eligibilityExplanation, 0, 2000) &&
+      data.matchPercentage is number && data.matchPercentage >= 0 && data.matchPercentage <= 100 &&
+      isBoundedStringList(data.recommendedNextSteps, 15) &&
+      data.sourceType in ['ai-guidance', 'sample-demo'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidRoadmap(data, userId, roadmapId) {
+      return data.keys().hasAll([
+        'id', 'userId', 'targetRole', 'estimatedDuration', 'skippedSkills',
+        'skillsToLearn', 'completedMilestones', 'totalMilestones',
+        'roadmapDataJson', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'userId', 'targetRole', 'estimatedDuration', 'skippedSkills',
+        'skillsToLearn', 'completedMilestones', 'totalMilestones',
+        'roadmapDataJson', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id == roadmapId &&
+      data.userId == userId &&
+      data.userId == request.auth.uid &&
+      isBoundedString(data.targetRole, 1, 160) &&
+      isBoundedString(data.estimatedDuration, 1, 120) &&
+      isBoundedStringList(data.skippedSkills, 40) &&
+      isBoundedStringList(data.skillsToLearn, 40) &&
+      isBoundedStringList(data.completedMilestones, 100) &&
+      data.totalMilestones is number && data.totalMilestones >= 0 && data.totalMilestones <= 200 &&
+      data.roadmapDataJson is map && data.roadmapDataJson.keys().size() <= 20 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidSearchRecord(data, userId, searchId) {
+      return data.keys().hasAll(['id', 'userId', 'queryTitle', 'matchPercentage', 'missingCount', 'createdAt']) &&
+      data.keys().hasOnly(['id', 'userId', 'queryTitle', 'matchPercentage', 'missingCount', 'createdAt']) &&
+      data.id == searchId &&
+      data.userId == userId &&
+      data.userId == request.auth.uid &&
+      isBoundedString(data.queryTitle, 1, 160) &&
+      data.matchPercentage is number && data.matchPercentage >= 0 && data.matchPercentage <= 100 &&
+      data.missingCount is number && data.missingCount >= 0 && data.missingCount <= 100 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidChatMessage(data, userId, messageId) {
+      return data.keys().hasAll(['id', 'userId', 'role', 'content', 'createdAt']) &&
+      data.keys().hasOnly(['id', 'userId', 'role', 'content', 'createdAt']) &&
+      data.id == messageId &&
+      data.userId == userId &&
+      data.userId == request.auth.uid &&
+      data.role in ['user', 'assistant'] &&
+      isBoundedString(data.content, 1, 8000) &&
+      data.createdAt is timestamp;
+    }
+
+    // 3. Collection Rules
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'age', 'country', 'state', 'city', 'email',
+            'highestQualification', 'degree', 'specialization', 'institution',
+            'graduationYear', 'employmentStatus', 'workExperienceYears',
+            'experienceSummary', 'interests', 'careerPreferences',
+            'profileCompleted', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['skills', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'age', 'country', 'state', 'city', 'email',
+            'highestQualification', 'degree', 'specialization', 'institution',
+            'graduationYear', 'employmentStatus', 'workExperienceYears',
+            'experienceSummary', 'interests', 'careerPreferences', 'skills',
+            'profileCompleted', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      match /savedJobs/{jobId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(jobId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(jobId) &&
+          isValidSavedJob(incoming(), userId, jobId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(jobId) &&
+          isValidSavedJob(incoming(), userId, jobId) &&
+          incoming().id == existing().id &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'matchingSkills', 'missingSkills', 'unassessedSkills',
+            'matchPercentage', 'eligibilityExplanation', 'recommendedNextSteps', 'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(jobId);
+      }
+
+      match /roadmaps/{roadmapId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(roadmapId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(roadmapId) &&
+          isValidRoadmap(incoming(), userId, roadmapId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(roadmapId) &&
+          isValidRoadmap(incoming(), userId, roadmapId) &&
+          incoming().id == existing().id &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['completedMilestones', 'updatedAt']);
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(roadmapId);
+      }
+
+      match /searches/{searchId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(searchId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(searchId) &&
+          isValidSearchRecord(incoming(), userId, searchId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(searchId);
+      }
+
+      match /chatMessages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(messageId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming(), userId, messageId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(messageId);
+      }
+    }
+  }
+}

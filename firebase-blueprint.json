@@ -1,0 +1,179 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user career profile, education, experience, interests, preferences, and assessed skills.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "age": { "type": "number" },
+        "country": { "type": "string", "maxLength": 100 },
+        "state": { "type": "string", "maxLength": 100 },
+        "city": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 180 },
+        "highestQualification": { "type": "string", "maxLength": 120 },
+        "degree": { "type": "string", "maxLength": 150 },
+        "specialization": { "type": "string", "maxLength": 150 },
+        "institution": { "type": "string", "maxLength": 180 },
+        "graduationYear": { "type": "string", "maxLength": 10 },
+        "employmentStatus": { "type": "string", "maxLength": 80 },
+        "workExperienceYears": { "type": "number" },
+        "experienceSummary": { "type": "string", "maxLength": 2000 },
+        "interests": { "type": "array" },
+        "careerPreferences": { "type": "string", "maxLength": 1000 },
+        "skills": { "type": "array" },
+        "profileCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "fullName",
+        "country",
+        "state",
+        "city",
+        "email",
+        "highestQualification",
+        "degree",
+        "specialization",
+        "institution",
+        "graduationYear",
+        "employmentStatus",
+        "workExperienceYears",
+        "experienceSummary",
+        "interests",
+        "careerPreferences",
+        "skills",
+        "profileCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedJob": {
+      "title": "SavedJob",
+      "description": "Saved job role analysis with weighted match percentage and skill gap details.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "industry": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 2500 },
+        "requiredQualifications": { "type": "array" },
+        "requiredTechnicalSkills": { "type": "array" },
+        "requiredSoftSkills": { "type": "array" },
+        "experienceRequirement": { "type": "string", "maxLength": 300 },
+        "matchingSkills": { "type": "array" },
+        "missingSkills": { "type": "array" },
+        "unassessedSkills": { "type": "array" },
+        "eligibilityExplanation": { "type": "string", "maxLength": 2000 },
+        "matchPercentage": { "type": "number" },
+        "recommendedNextSteps": { "type": "array" },
+        "sourceType": { "type": "string", "enum": ["ai-guidance", "sample-demo"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "jobTitle",
+        "industry",
+        "description",
+        "requiredQualifications",
+        "requiredTechnicalSkills",
+        "requiredSoftSkills",
+        "experienceRequirement",
+        "matchingSkills",
+        "missingSkills",
+        "unassessedSkills",
+        "eligibilityExplanation",
+        "matchPercentage",
+        "recommendedNextSteps",
+        "sourceType",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LearningRoadmap": {
+      "title": "LearningRoadmap",
+      "description": "Personalized learning roadmap with milestones, verified resources, schedule, and completion progress.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetRole": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "estimatedDuration": { "type": "string", "maxLength": 120 },
+        "skippedSkills": { "type": "array" },
+        "skillsToLearn": { "type": "array" },
+        "completedMilestones": { "type": "array" },
+        "totalMilestones": { "type": "number" },
+        "roadmapDataJson": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "targetRole",
+        "estimatedDuration",
+        "skippedSkills",
+        "skillsToLearn",
+        "completedMilestones",
+        "totalMilestones",
+        "roadmapDataJson",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "JobSearchRecord": {
+      "title": "JobSearchRecord",
+      "description": "Recent user job role search history entry with calculated match score.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "queryTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "matchPercentage": { "type": "number" },
+        "missingCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "queryTitle", "matchPercentage", "missingCount", "createdAt"]
+    },
+    "ChatMessageRecord": {
+      "title": "ChatMessageRecord",
+      "description": "AI Career Assistant conversation message stored for continuity.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 8000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "role", "content", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only career profile, education, experience, and skills document."
+    },
+    "/users/{userId}/savedJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/SavedJob" },
+      "description": "Saved job eligibility analyses and comparisons for a user."
+    },
+    "/users/{userId}/roadmaps/{roadmapId}": {
+      "schema": { "$ref": "#/entities/LearningRoadmap" },
+      "description": "Personalized learning roadmaps and milestone progress for a user."
+    },
+    "/users/{userId}/searches/{searchId}": {
+      "schema": { "$ref": "#/entities/JobSearchRecord" },
+      "description": "Recent job role searches performed by the user."
+    },
+    "/users/{userId}/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessageRecord" },
+      "description": "AI Career Assistant chat messages scoped to the user."
+    }
+  }
+}

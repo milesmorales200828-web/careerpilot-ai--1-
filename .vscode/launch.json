@@ -1,0 +1,20 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run CareerPilot AI (Full Stack)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev",
+      "windows": {
+        "command": "npm.cmd run dev"
+      },
+      "cwd": "${workspaceFolder}",
+      "serverReadyAction": {
+        "pattern": "running at (https?://localhost:[0-9]+)",
+        "uriFormat": "%s",
+        "action": "openExternally"
+      }
+    }
+  ]
+}

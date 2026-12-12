@@ -1,0 +1,6 @@
+{
+  "name": "CareerPilot AI",
+  "description": "Intelligent AI-powered career guidance platform for skill assessment, weighted job eligibility analysis, skill gap diagnostics, personalized learning roadmaps, and career mentoring.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

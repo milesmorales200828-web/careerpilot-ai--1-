@@ -1,0 +1,301 @@
+import { useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  BarChart3,
+  Bookmark,
+  BookmarkCheck,
+  BookOpen,
+  Info,
+  Loader2,
+  Sparkles,
+} from 'lucide-react';
+import { SAMPLE_DEMO_ROLES } from '../data/sampleData';
+import { postJson } from '../lib/api';
+import { computeWeightedJobMatch, type RawRoleSpec } from '../lib/matching';
+import type { JobRoleGuidance, UserProfile } from '../types/career';
+
+interface EligibilityModuleProps {
+  profile: UserProfile;
+  aiRoles: JobRoleGuidance[];
+  onSetAiRoles: (roles: JobRoleGuidance[]) => void;
+  savedJobIds: Set<string>;
+  onToggleSaveJob: (job: JobRoleGuidance) => Promise<void>;
+  onInspectGap: (job: JobRoleGuidance) => void;
+  onBuildRoadmap: (roleTitle: string) => void;
+}
+
+export function EligibilityModule({
+  profile,
+  aiRoles,
+  onSetAiRoles,
+  savedJobIds,
+  onToggleSaveJob,
+  onInspectGap,
+  onBuildRoadmap,
+}: EligibilityModuleProps) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [industryFilter, setIndustryFilter] = useState<string>('All');
+
+  const sampleComputed = useMemo(
+    () => SAMPLE_DEMO_ROLES.map((r) => computeWeightedJobMatch(profile, r)),
+    [profile],
+  );
+
+  const displayedRoles = useMemo(() => {
+    const base = aiRoles.length > 0 ? aiRoles : sampleComputed;
+    const filtered =
+      industryFilter === 'All'
+        ? base
+        : base.filter((r) => r.industry === industryFilter);
+    return [...filtered].sort((a, b) => b.matchPercentage - a.matchPercentage);
+  }, [aiRoles, sampleComputed, industryFilter]);
+
+  const industries = useMemo(() => {
+    const base = aiRoles.length > 0 ? aiRoles : sampleComputed;
+    return ['All', ...Array.from(new Set(base.map((r) => r.industry)))];
+  }, [aiRoles, sampleComputed]);
+
+  const runAnalysis = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await postJson<{ roles?: RawRoleSpec[]; error?: string }>('/api/ai/eligibility', {
+        profile,
+      });
+      const computed = (data.roles || [])
+        .map((r) => computeWeightedJobMatch(profile, r))
+        .sort((a, b) => b.matchPercentage - a.matchPercentage);
+      onSetAiRoles(computed);
+      setIndustryFilter('All');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to complete eligibility analysis.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 className="font-display text-xl font-semibold text-slate-900 dark:text-white">
+            AI Job Eligibility Analysis
+          </h2>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+            Matches your qualifications, experience, location, interests, and skills across industries—sorted by transparent weighted match score.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void runAnalysis()}
+          disabled={loading}
+          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0"
+        >
+          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+          <span>{loading ? 'Analyzing Profile...' : 'Run AI Eligibility Analysis'}</span>
+        </button>
+      </div>
+
+      {/* Transparency & Disclaimer Notice */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] px-4 py-3 flex items-start gap-3 text-xs text-slate-600 dark:text-slate-300">
+        <Info className="w-4 h-4 text-violet-500 shrink-0 mt-0.5" />
+        <div className="space-y-1">
+          <p>
+            {aiRoles.length > 0
+              ? 'Showing AI-generated job role guidance tailored to your profile. Match scores use our transparent weighted formula (55% Technical, 15% Soft, 15% Education, 15% Experience).'
+              : 'Showing sample demonstration roles computed live against your profile. Click "Run AI Eligibility Analysis" to generate personalized AI role guidance across industries.'}
+          </p>
+          <p className="text-slate-500 dark:text-slate-400">
+            Note: Guidance is advisory only and does not represent live job openings or guarantee employment without verified employer requirements.
+          </p>
+        </div>
+      </div>
+
+      {error && (
+        <div className="flex items-start gap-2.5 px-4 py-3 rounded-lg border border-rose-500/30 bg-rose-50 dark:bg-rose-950/30 text-sm text-rose-700 dark:text-rose-300">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Industry Filter Bar */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        {industries.map((ind) => (
+          <button
+            key={ind}
+            type="button"
+            onClick={() => setIndustryFilter(ind)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
+              industryFilter === ind
+                ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                : 'border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-slate-400'
+            }`}
+          >
+            {ind}
+          </button>
+        ))}
+      </div>
+
+      {/* Roles List */}
+      <div className="space-y-5">
+        {displayedRoles.map((role) => {
+          const isSaved = savedJobIds.has(role.id);
+          return (
+            <article
+              key={role.id}
+              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] p-6 space-y-5"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <span>{role.industry}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      {role.sourceType === 'sample-demo' ? 'Sample Demo Data' : 'AI Role Guidance'}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{role.experienceRequirement}</span>
+                  </div>
+                  <h3 className="font-display text-lg font-semibold text-slate-900 dark:text-white">
+                    {role.jobTitle}
+                  </h3>
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-3xl">
+                    {role.description}
+                  </p>
+                </div>
+
+                <div className="flex items-center sm:flex-col sm:items-end justify-between gap-2 shrink-0">
+                  <div className="text-right">
+                    <div
+                      className={`font-mono-num text-2xl font-bold ${
+                        role.matchPercentage >= 70
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : role.matchPercentage >= 45
+                            ? 'text-violet-600 dark:text-violet-400'
+                            : 'text-amber-600 dark:text-amber-400'
+                      }`}
+                    >
+                      {role.matchPercentage}% Match
+                    </div>
+                    <div className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
+                      {role.breakdown.formulaSummary}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-4 border-t border-slate-100 dark:border-slate-800/80 text-xs">
+                <div className="space-y-2">
+                  <div className="font-semibold text-emerald-700 dark:text-emerald-400">
+                    Existing Matching Skills ({role.matchingSkills.length})
+                  </div>
+                  {role.matchingSkills.length === 0 ? (
+                    <p className="text-slate-500 dark:text-slate-400">No direct matches yet.</p>
+                  ) : (
+                    <ul className="space-y-1 text-slate-700 dark:text-slate-300">
+                      {role.matchingSkills.map((s) => (
+                        <li key={s}>• {s}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <div className="font-semibold text-rose-700 dark:text-rose-400">
+                    Missing Skills ({role.missingSkills.length})
+                  </div>
+                  {role.missingSkills.length === 0 ? (
+                    <p className="text-slate-500 dark:text-slate-400">All core technical skills covered.</p>
+                  ) : (
+                    <ul className="space-y-1 text-slate-700 dark:text-slate-300">
+                      {role.missingSkills.map((s) => (
+                        <li key={s}>• {s}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <div className="font-semibold text-slate-800 dark:text-slate-200">
+                    Required Qualifications & Soft Skills
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                    {role.requiredQualifications.join(' · ')}
+                  </p>
+                  <p className="text-slate-500 dark:text-slate-400">
+                    Soft skills: {role.requiredSoftSkills.join(', ')}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-slate-100 dark:border-slate-800/80 text-xs">
+                <div className="space-y-1">
+                  <div className="font-semibold text-slate-800 dark:text-slate-200">
+                    Eligibility Explanation
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {role.eligibilityExplanation}
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="font-semibold text-slate-800 dark:text-slate-200">
+                    Recommended Next Steps
+                  </div>
+                  <ul className="space-y-1 text-slate-600 dark:text-slate-300">
+                    {role.recommendedNextSteps.map((step, i) => (
+                      <li key={i}>
+                        {i + 1}. {step}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {role.disclaimer}
+                </span>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void onToggleSaveJob(role)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                      isSaved
+                        ? 'border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
+                        : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-violet-500'
+                    }`}
+                  >
+                    {isSaved ? <BookmarkCheck className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />}
+                    <span>{isSaved ? 'Saved' : 'Save Role'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onInspectGap(role)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-violet-500 transition-colors"
+                  >
+                    <BarChart3 className="w-3.5 h-3.5" />
+                    <span>Skill Gap View</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onBuildRoadmap(role.jobTitle)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-medium transition-colors"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>Build Roadmap</span>
+                  </button>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
