@@ -8,7 +8,7 @@ import { defineConfig } from 'vite';
 export default defineConfig(() => {
   return {
     // Prevent Vite from copying generated Vercel public files into dist.
-    publicDir: false,
+    publicDir: false as const,
 
     plugins: [
       react(),
@@ -17,7 +17,7 @@ export default defineConfig(() => {
       // Copies src/assets into dist so root-relative asset URLs work.
       {
         name: 'copy-unbundled-src-assets',
-        apply: 'build',
+        apply: 'build' as const,
         closeBundle(error?: Error): void {
           if (error) {
             return;
