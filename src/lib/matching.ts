@@ -3,8 +3,8 @@ import type { JobRoleGuidance, UserProfile, UserSkill, WeightedBreakdown } from 
 function normalize(str: string): string {
   return str
     .toLowerCase()
-    .replace(/[^a-z0-9+#.\s]/g, ' ')
-    .replace(/\s+/g, ' ')
+    .replace(/[^a-z0-9+#.\\s]/g, ' ')
+    .replace(/\\s+/g, ' ')
     .trim();
 }
 
@@ -12,67 +12,17 @@ function findMatchingUserSkill(requiredSkill: string, userSkills: UserSkill[]): 
   const reqNorm = normalize(requiredSkill);
   if (!reqNorm) return undefined;
 
-  // Exact normalized match first
-  const exact = userSkills.find((s) => normalize(s.name) === reqNorm);
+  const exact = userSkills.find((skill) => normalize(skill.name) === reqNorm);
   if (exact) return exact;
 
-  // Substring / alias match (e.g., "React.js" vs "React", "Python 3" vs "Python")
-  return userSkills.find((s) => {
-    const userNorm = normalize(s.name);
+  return userSkills.find((skill) => {
+    const userNorm = normalize(skill.name);
     if (!userNorm) return false;
     return (
       (reqNorm.length >= 3 && userNorm.includes(reqNorm)) ||
       (userNorm.length >= 3 && reqNorm.includes(userNorm))
     );
   });
-}
-
-function parseMinExperienceYears(expText: string): number {
-  const match = expText.match(/(\d+(?:\.\d+)?)/);
-  if (!match) return 0;
-  return Number.parseFloat(match[1]) || 0;
-}
-
-function computeEducationAlignment(
-  profile: UserProfile,
-  requiredQualifications: string[],
-): { score: number; max: number; note: string } {
-  const max = 15;
-  const qualText = normalize(
-    `${profile.highestQualification} ${profile.degree} ${profile.specialization}`,
-  );
-  const reqCombined = normalize(requiredQualifications.join(' '));
-
-  if (!profile.highestQualification && !profile.degree) {
-    return { score: 4, max, note: 'Add education details for full qualification alignment.' };
-  }
-
-  let tierScore = 8;
-  const isMastersOrPhd = /master|m\.tech|m\.sc|mba|phd|doctorate/.test(qualText);
-  const isBachelors = /bachelor|b\.tech|b\.e|b\.sc|b\.com|bba|ba|undergraduate/.test(qualText);
-  const isDiploma = /diploma|associate|certificate/.test(qualText);
-
-  if (/phd|doctorate/.test(reqCombined)) {
-    tierScore = /phd|doctorate/.test(qualText) ? 12 : isMastersOrPhd ? 8 : 4;
-  } else if (/master|postgraduate|mba/.test(reqCombined)) {
-    tierScore = isMastersOrPhd ? 12 : isBachelors ? 9 : 5;
-  } else if (/bachelor|degree|graduate/.test(reqCombined)) {
-    tierScore = isMastersOrPhd || isBachelors ? 12 : isDiploma ? 7 : 5;
-  } else {
-    tierScore = isMastersOrPhd || isBachelors ? 12 : 9;
-  }
-
-  // Domain keyword bonus up to 3 points
-  const userTokens = qualText.split(' ').filter((w) => w.length >= 4);
-  const hasDomainOverlap = userTokens.some((tok) => reqCombined.includes(tok));
-  const score = Math.min(max, tierScore + (hasDomainOverlap ? 3 : 1));
-  return {
-    score,
-    max,
-    note: hasDomainOverlap
-      ? 'Academic background aligns closely with role requirements.'
-      : 'Qualification tier evaluated; specialization differs slightly from core requirement.',
-  };
 }
 
 export interface RawRoleSpec {
@@ -97,96 +47,86 @@ export interface RawRoleSpec {
 }
 
 /**
- * Transparent Weighted Matching Algorithm:
- * - Technical Skills: 55% (Advanced = 1.0, Intermediate = 0.85, Beginner = 0.55 [flagged yellow for assessment], Missing = 0)
- * - Soft Skills: 15% (Matched = 1.0/0.85/0.6, Unassessed = 0.25 [flagged yellow])
- * - Education Alignment: 15%
- * - Experience Alignment: 15%
+ * Strict skill-only match:
+ * - Technical skills and soft skills are the only inputs to matchPercentage.
+ * - Advanced = 1.0, Intermediate = 0.85, Beginner = 0.55.
+ * - A missing skill = 0. No credit is given for unlisted/unassessed skills.
+ * - Education and experience are deliberately excluded from the percentage.
+ * - If the user has no matching skills, the result is 0%.
  */
 export function computeWeightedJobMatch(
   profile: UserProfile,
   role: RawRoleSpec,
 ): JobRoleGuidance {
-  const userSkills = profile.skills || [];
+  const userSkills = Array.isArray(profile.skills) ? profile.skills : [];
+  const technicalRequirements = Array.isArray(role.requiredTechnicalSkills)
+    ? role.requiredTechnicalSkills.filter((skill) => Boolean(normalize(skill)))
+    : [];
+  const softRequirements = Array.isArray(role.requiredSoftSkills)
+    ? role.requiredSoftSkills.filter((skill) => Boolean(normalize(skill)))
+    : [];
 
   const matchingSkills: string[] = [];
   const missingSkills: string[] = [];
   const unassessedSkills: string[] = [];
 
-  // 1. Technical Skills (55%)
-  const techReqs = role.requiredTechnicalSkills.length > 0 ? role.requiredTechnicalSkills : ['Domain Fundamentals'];
-  let techCredit = 0;
+  const proficiencyCredit = (proficiency: UserSkill['proficiency']): number => {
+    if (proficiency === 'advanced') return 1;
+    if (proficiency === 'intermediate') return 0.85;
+    return 0.55;
+  };
 
-  for (const req of techReqs) {
-    const matched = findMatchingUserSkill(req, userSkills);
-    if (!matched) {
-      missingSkills.push(req);
-    } else if (matched.proficiency === 'advanced') {
-      techCredit += 1.0;
-      matchingSkills.push(`${req} (Advanced)`);
-    } else if (matched.proficiency === 'intermediate') {
-      techCredit += 0.85;
-      matchingSkills.push(`${req} (Intermediate)`);
-    } else {
-      techCredit += 0.55;
-      unassessedSkills.push(`${req} (Beginner — Needs Assessment)`);
+  const scoreCategory = (requirements: string[], category: 'technical' | 'soft') => {
+    let earned = 0;
+
+    for (const requiredSkill of requirements) {
+      const matched = findMatchingUserSkill(requiredSkill, userSkills);
+
+      if (!matched) {
+        missingSkills.push(requiredSkill);
+        continue;
+      }
+
+      const credit = proficiencyCredit(matched.proficiency);
+      earned += credit;
+      matchingSkills.push(`${requiredSkill} (${matched.proficiency[0].toUpperCase()}${matched.proficiency.slice(1)})`);
+
+      if (matched.proficiency === 'beginner') {
+        unassessedSkills.push(`${requiredSkill} (Beginner — Needs Improvement)`);
+      }
     }
-  }
-  const technicalMax = 55;
-  const technicalScore = Math.round((techCredit / techReqs.length) * technicalMax);
 
-  // 2. Soft Skills (15%)
-  const softReqs = role.requiredSoftSkills.length > 0 ? role.requiredSoftSkills : ['Communication'];
-  let softCredit = 0;
-  for (const req of softReqs) {
-    const matched = findMatchingUserSkill(req, userSkills);
-    if (!matched) {
-      // Soft skills not explicitly added to profile are marked as needing assessment (yellow) rather than hard missing
-      unassessedSkills.push(`${req} (Unassessed Soft Skill)`);
-      softCredit += 0.25;
-    } else if (matched.proficiency === 'advanced') {
-      softCredit += 1.0;
-      matchingSkills.push(`${req} (Advanced)`);
-    } else if (matched.proficiency === 'intermediate') {
-      softCredit += 0.85;
-      matchingSkills.push(`${req} (Intermediate)`);
-    } else {
-      softCredit += 0.6;
-      unassessedSkills.push(`${req} (Beginner)`);
-    }
-  }
-  const softMax = 15;
-  const softScore = Math.round((softCredit / softReqs.length) * softMax);
+    const max = requirements.length;
+    const weightedMax = category === 'technical' ? 55 : 15;
+    const score = max > 0 ? (earned / max) * weightedMax : 0;
+    return { score, weightedMax: max > 0 ? weightedMax : 0 };
+  };
 
-  // 3. Education Alignment (15%)
-  const edu = computeEducationAlignment(profile, role.requiredQualifications);
+  const technical = scoreCategory(technicalRequirements, 'technical');
+  const soft = scoreCategory(softRequirements, 'soft');
 
-  // 4. Experience Alignment (15%)
-  const experienceMax = 15;
-  const reqYears = parseMinExperienceYears(role.experienceRequirement);
-  const userYears = Math.max(0, profile.workExperienceYears || 0);
-  let experienceScore = experienceMax;
-  if (reqYears > 0) {
-    const ratio = Math.min(1, userYears / reqYears);
-    experienceScore = Math.round(ratio * experienceMax);
-  }
+  // Renormalize over categories that actually have requirements. This prevents
+  // a role with no soft-skill list from being unfairly capped at 85%.
+  const availableWeight = technical.weightedMax + soft.weightedMax;
+  const earnedWeight = technical.score + soft.score;
+  const totalScore = availableWeight > 0
+    ? Math.round((earnedWeight / availableWeight) * 100)
+    : 0;
 
-  const totalScore = Math.min(
-    100,
-    Math.max(0, technicalScore + softScore + edu.score + experienceScore),
-  );
+  const technicalScore = Math.round(technical.score);
+  const softScore = Math.round(soft.score);
 
   const breakdown: WeightedBreakdown = {
     technicalScore,
-    technicalMax,
+    technicalMax: technical.weightedMax,
     softScore,
-    softMax,
-    educationScore: edu.score,
-    educationMax: edu.max,
-    experienceScore,
-    experienceMax,
+    softMax: soft.weightedMax,
+    educationScore: 0,
+    educationMax: 0,
+    experienceScore: 0,
+    experienceMax: 0,
     totalScore,
-    formulaSummary: `Tech ${technicalScore}/${technicalMax} + Soft ${softScore}/${softMax} + Education ${edu.score}/${edu.max} + Experience ${experienceScore}/${experienceMax} = ${totalScore}%`,
+    formulaSummary: `Skills only: Technical ${technicalScore}/${technical.weightedMax} + Soft ${softScore}/${soft.weightedMax}; Education and experience excluded = ${totalScore}%`,
   };
 
   return {
@@ -195,9 +135,9 @@ export function computeWeightedJobMatch(
     industry: role.industry,
     description: role.description,
     responsibilities: role.responsibilities || [],
-    requiredQualifications: role.requiredQualifications,
-    requiredTechnicalSkills: role.requiredTechnicalSkills,
-    requiredSoftSkills: role.requiredSoftSkills,
+    requiredQualifications: role.requiredQualifications || [],
+    requiredTechnicalSkills: technicalRequirements,
+    requiredSoftSkills: softRequirements,
     experienceRequirement: role.experienceRequirement,
     matchingSkills,
     missingSkills,
@@ -212,6 +152,6 @@ export function computeWeightedJobMatch(
     disclaimer:
       role.sourceType === 'sample-demo'
         ? 'Sample demonstration data — illustrative guidance only, not a live job vacancy or guaranteed eligibility.'
-        : 'AI-generated role guidance — verify official employer requirements before applying. Does not guarantee employment.',
+        : 'AI-generated role guidance — verify official employer requirements before applying. This skill-match percentage does not establish formal eligibility or guarantee employment.',
   };
 }
