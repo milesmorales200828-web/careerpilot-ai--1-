@@ -646,6 +646,7 @@ function CareerPilotWorkspace() {
               pendingSearchQuery={pendingSearchQuery}
               onClearPendingSearch={() => setPendingSearchQuery(null)}
               onSetSearchResult={setActiveSearchResult}
+              onClearSearchResult={() => setActiveSearchResult(null)}
               onRecordSearch={handleRecordSearch}
               savedJobIds={savedJobIds}
               onToggleSaveJob={handleToggleSaveJob}
