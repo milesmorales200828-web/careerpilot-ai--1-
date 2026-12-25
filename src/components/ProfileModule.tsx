@@ -69,6 +69,7 @@ export function ProfileModule({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const hasUnsavedChanges = JSON.stringify(form) !== JSON.stringify(profile);
 
   useEffect(() => {
     setForm((prev) => ({ ...prev, skills: profile.skills }));
@@ -262,15 +263,17 @@ export function ProfileModule({
               Skip to Home Screen
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => void handleSave(true)}
-            disabled={saving}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0"
-          >
-            <Save className="w-4 h-4" />
-            <span>{saving ? 'Saving...' : 'Save Profile'}</span>
-          </button>
+          {(hasUnsavedChanges || (isOnboardingPrompt && !form.profileCompleted)) && (
+            <button
+              type="button"
+              onClick={() => void handleSave(true)}
+              disabled={saving}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0 shadow-lg shadow-violet-600/20"
+            >
+              <Save className="w-4 h-4" />
+              <span>{saving ? 'Saving...' : 'Save Profile'}</span>
+            </button>
+          )}
         </div>
       </div>
 
