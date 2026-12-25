@@ -55,14 +55,19 @@ export function JobSearchModule({
     setError(null);
 
     try {
-      const data = await postJson<{ role?: RawRoleSpec; error?: string }>('/api/ai/job-search', {
+      const data = await postJson<{ role?: RawRoleSpec; error?: string; providersUsed?: string[]; providersFailed?: string[]; consensus?: 'four-provider' | 'multi-provider' | 'single-provider' }>('/api/ai/job-search', {
         queryTitle: clean,
         profile,
       });
       if (!data.role) {
         throw new Error(data.error || 'Failed to analyze job role.');
       }
-      const computed = computeWeightedJobMatch(profile, data.role);
+      const computed = {
+        ...computeWeightedJobMatch(profile, data.role),
+        providersUsed: data.providersUsed || [],
+        providersFailed: data.providersFailed || [],
+        providerConsensus: data.consensus || 'single-provider',
+      };
       onSetSearchResult(computed);
       await onRecordSearch(clean, computed);
     } catch (err) {
