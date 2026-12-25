@@ -75,7 +75,7 @@ export function Sidebar({
               className="w-8 h-8 rounded-lg object-cover border border-slate-200 dark:border-slate-700"
             />
             <span className="font-display text-base font-semibold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
-              CareerPilot AI
+              CareerPilot
             </span>
           </button>
 
