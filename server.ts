@@ -454,9 +454,17 @@ async function createServer() {
 
   // Health check
   app.get('/api/health', (_req, res) => {
+    const providersConfigured = [
+      (resolveApiKey() ? 'Gemini' : null),
+      (process.env.OPENAI_API_KEY ? 'OpenAI' : null),
+      (process.env.ANTHROPIC_API_KEY ? 'Claude' : null),
+      (process.env.GROQ_API_KEY ? 'Groq' : null),
+    ].filter((provider): provider is string => Boolean(provider));
+
     res.json({
       status: 'ok',
-      aiConfigured: Boolean(resolveApiKey()),
+      aiConfigured: providersConfigured.length > 0,
+      providersConfigured,
     });
   });
 
