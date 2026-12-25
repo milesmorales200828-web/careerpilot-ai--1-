@@ -9,8 +9,7 @@ import {
   Trash2,
   UserCheck,
 } from 'lucide-react';
-import { POPULAR_SEARCH_ROLES, SAMPLE_DEMO_ROLES } from '../data/sampleData';
-import { computeWeightedJobMatch } from '../lib/matching';
+import { POPULAR_SEARCH_ROLES } from '../data/sampleData';
 import type {
   AppSection,
   GeneratedRoadmap,
@@ -55,10 +54,7 @@ export function DashboardModule({
 }: DashboardModuleProps) {
   const [homeQuery, setHomeQuery] = useState('');
 
-  const recommendedPool =
-    aiRoles.length > 0
-      ? aiRoles
-      : SAMPLE_DEMO_ROLES.map((r) => computeWeightedJobMatch(profile, r));
+  const recommendedPool = aiRoles;
 
   const sortedPool = [...recommendedPool].sort((a, b) => b.matchPercentage - a.matchPercentage);
   const topMatch = sortedPool[0];
@@ -92,7 +88,7 @@ export function DashboardModule({
               Search Jobs, Career Paths, or Ask AI
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Enter any job title to run an instant skill comparison, or send any career question straight to the AI chatbox.
+              Choose a job title first. CareerPilot will identify its requirements and ask only relevant questions.
             </p>
           </div>
           <button
@@ -171,7 +167,7 @@ export function DashboardModule({
                 Welcome back, {profile.fullName || 'Career Explorer'}
               </h2>
               <p className="text-sm text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
-                Track weighted role matches, inspect skill gaps, and follow verified learning roadmaps tailored to your background.
+                Start with a job title. Answer only the questions relevant to that role, then review your skill gaps and learning roadmap.
               </p>
             </div>
 
@@ -215,7 +211,7 @@ export function DashboardModule({
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent flex items-end p-5">
               <div className="text-xs text-slate-200">
                 <div className="font-medium">
-                  {aiRoles.length > 0 ? 'Live AI Career Guidance' : 'Sample Demo Baseline'}
+                  {aiRoles.length > 0 ? 'Live AI Career Guidance' : 'Start with a job title'}
                 </div>
                 <div className="text-slate-400">Weighted scoring across 4 pillars</div>
               </div>
@@ -238,7 +234,7 @@ export function DashboardModule({
             {sortedPool.length}
           </div>
           <div className="text-xs text-slate-500 dark:text-slate-400">
-            {aiRoles.length > 0 ? 'AI-analyzed roles' : 'Sample demo roles (run AI to refresh)'}
+            {aiRoles.length > 0 ? 'AI-analyzed roles' : 'No roles analyzed yet'}
           </div>
         </button>
 
@@ -252,7 +248,7 @@ export function DashboardModule({
             {topMatch ? `${topMatch.matchPercentage}%` : '—'}
           </div>
           <div className="text-xs text-slate-700 dark:text-slate-300 truncate">
-            {topMatch ? topMatch.jobTitle : 'Complete profile to compute match'}
+            {topMatch ? topMatch.jobTitle : 'Search for a job to begin'}
           </div>
         </button>
 
