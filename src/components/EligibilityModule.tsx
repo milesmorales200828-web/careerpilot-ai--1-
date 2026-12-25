@@ -83,7 +83,7 @@ export function EligibilityModule({
             AI Job Eligibility Analysis
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-            Matches your qualifications, experience, location, interests, and skills across industries—sorted by transparent weighted match score.
+            Compares your listed technical and soft skills with each role's required skills. Education and experience do not increase the skill-match percentage.
           </p>
         </div>
 
@@ -104,8 +104,8 @@ export function EligibilityModule({
         <div className="space-y-1">
           <p>
             {aiRoles.length > 0
-              ? 'Showing AI-generated job role guidance tailored to your profile. Match scores use our transparent weighted formula (55% Technical, 15% Soft, 15% Education, 15% Experience).'
-              : 'Showing sample demonstration roles computed live against your profile. Click "Run AI Eligibility Analysis" to generate personalized AI role guidance across industries.'}
+              ? 'Showing AI-generated role guidance. Match percentages reflect only the technical and soft skills listed in your profile; education and experience are excluded.'
+              : 'Showing sample demonstration roles scored against your listed skills. Click "Run AI Eligibility Analysis" to generate personalized AI role guidance across industries.'}
           </p>
           <p className="text-slate-500 dark:text-slate-400">
             Note: Guidance is advisory only and does not represent live job openings or guarantee employment without verified employer requirements.
