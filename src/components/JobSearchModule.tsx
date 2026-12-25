@@ -13,6 +13,15 @@ import { postJson } from '../lib/api';
 import { computeWeightedJobMatch, type RawRoleSpec } from '../lib/matching';
 import type { JobRoleGuidance, JobSearchRecord, UserProfile } from '../types/career';
 
+type CandidateAssessment = {
+  status: 'likely_meeting' | 'likely_not_meeting' | 'needs_review';
+  summary: string;
+  supportingPoints: string[];
+  concerns: string[];
+  missingInformation: string[];
+  disclaimer: string;
+};
+
 interface JobSearchModuleProps {
   profile: UserProfile;
   recentSearches: JobSearchRecord[];
@@ -44,6 +53,27 @@ export function JobSearchModule({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [verificationAnswers, setVerificationAnswers] = useState<Record<string, string>>({});
+  const [assessments, setAssessments] = useState<Record<string, CandidateAssessment>>({});
+  const [assessmentLoading, setAssessmentLoading] = useState<string | null>(null);
+
+  const evaluateCandidateAnswers = async (role: JobRoleGuidance) => {
+    setAssessmentLoading(role.id);
+    setError(null);
+    try {
+      const answers = (role.verificationQuestions || []).map((_, index) => verificationAnswers[role.id + ':' + index] || '');
+      const data = await postJson<{ assessment?: CandidateAssessment; error?: string }>('/api/ai/verify-job', {
+        jobTitle: role.jobTitle,
+        questions: role.verificationQuestions || [],
+        answers,
+      });
+      if (!data.assessment) throw new Error(data.error || 'Could not assess these answers.');
+      setAssessments((current) => ({ ...current, [role.id]: data.assessment! }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to assess your answers.');
+    } finally {
+      setAssessmentLoading(null);
+    }
+  };
 
   const runSearch = async (targetTitle: string) => {
     const clean = targetTitle.trim();
@@ -226,6 +256,29 @@ export function JobSearchModule({
                 })}
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">Your answers remain in this screen for this session. Check the exact vacancy notice before treating any requirement as official.</p>
+
+                  <button
+                    type="button"
+                    disabled={assessmentLoading === activeSearchResult.id || activeSearchResult.verificationQuestions.some((_, index) => !(verificationAnswers[activeSearchResult.id + ':' + index] || '').trim())}
+                    onClick={() => void evaluateCandidateAnswers(activeSearchResult)}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-xs font-medium"
+                  >
+                    {assessmentLoading === activeSearchResult.id ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                    Review My Answers
+                  </button>
+                  {assessments[activeSearchResult.id] && (
+                    <div className="rounded-lg border border-slate-200 dark:border-slate-700 p-3 space-y-2 text-xs">
+                      <div className="font-semibold text-slate-900 dark:text-white">
+                        Preliminary result: {assessments[activeSearchResult.id].status === 'likely_meeting' ? 'Likely meets the answers reviewed' : assessments[activeSearchResult.id].status === 'likely_not_meeting' ? 'Possible requirement gap' : 'Needs manual review'}
+                      </div>
+                      <p className="text-slate-700 dark:text-slate-300">{assessments[activeSearchResult.id].summary}</p>
+                      {assessments[activeSearchResult.id].supportingPoints.length > 0 && <p className="text-emerald-700 dark:text-emerald-400">Supporting details: {assessments[activeSearchResult.id].supportingPoints.join(' · ')}</p>}
+                      {assessments[activeSearchResult.id].concerns.length > 0 && <p className="text-rose-700 dark:text-rose-400">Concerns: {assessments[activeSearchResult.id].concerns.join(' · ')}</p>}
+                      {assessments[activeSearchResult.id].missingInformation.length > 0 && <p className="text-amber-700 dark:text-amber-400">Still needed: {assessments[activeSearchResult.id].missingInformation.join(' · ')}</p>}
+                      <p className="text-slate-500 dark:text-slate-400">{assessments[activeSearchResult.id].disclaimer}</p>
+                    </div>
+                  )}
+
             </section>
           )}
 
