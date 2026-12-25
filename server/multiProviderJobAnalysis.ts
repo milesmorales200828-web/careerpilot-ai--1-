@@ -78,9 +78,9 @@ async function callProvider(
   provider: ProviderName,
   jobTitle: string,
   profileContext: string,
+  signal: AbortSignal,
 ): Promise<ProviderResult> {
   const prompt = buildPrompt(jobTitle, profileContext);
-  const timeout = AbortSignal.timeout(25000);
   let response: Response;
 
   if (provider === 'Gemini') {
@@ -93,7 +93,7 @@ async function callProvider(
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
       }),
-      signal: timeout,
+      signal,
     });
   } else if (provider === 'OpenAI') {
     response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -105,7 +105,7 @@ async function callProvider(
         response_format: { type: 'json_object' },
         temperature: 0.2,
       }),
-      signal: timeout,
+      signal,
     });
   } else if (provider === 'Claude') {
     response = await fetch('https://api.anthropic.com/v1/messages', {
@@ -121,7 +121,7 @@ async function callProvider(
         system: 'You are a careful occupational analyst. Return valid JSON only.',
         messages: [{ role: 'user', content: prompt }],
       }),
-      signal: timeout,
+      signal,
     });
   } else {
     response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -133,7 +133,7 @@ async function callProvider(
         response_format: { type: 'json_object' },
         temperature: 0.2,
       }),
-      signal: timeout,
+      signal,
     });
   }
 
@@ -178,24 +178,30 @@ export async function analyzeJobWithProviders(
     throw new Error('No AI provider keys are configured. Add Gemini, OpenAI, Anthropic, and Groq keys to the server environment.');
   }
 
-  const settled = await Promise.allSettled(configured.map((provider) => callProvider(provider, jobTitle, profileContext)));
-  const successes = settled.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
-  const failures = settled.flatMap((result, index) => result.status === 'rejected' ? [configured[index]] : []);
+  // Start every configured provider together, but return as soon as the first
+  // valid response arrives. A shared signal stops the slower requests.
+  const controller = new AbortController();
+  const requests = configured.map((provider) =>
+    callProvider(provider, jobTitle, profileContext, controller.signal),
+  );
 
-  if (successes.length === 0) {
+  let winner: ProviderResult;
+  try {
+    winner = await Promise.any(requests);
+  } catch {
     throw new Error('All configured AI providers failed. Check API keys, model access, quotas, and server logs.');
+  } finally {
+    // Once a winner exists (or all providers fail), stop any remaining work.
+    controller.abort();
   }
 
-  const primary = successes.find((result) => result.provider === 'Gemini') || successes[0];
-  const role = { ...primary.role };
+  const role = { ...winner.role };
   role.jobTitle = typeof role.jobTitle === 'string' && role.jobTitle.trim() ? role.jobTitle : jobTitle;
-  role.requiredTechnicalSkills = consensusSkills(successes, 'requiredTechnicalSkills', primary.role.requiredTechnicalSkills);
-  role.requiredSoftSkills = consensusSkills(successes, 'requiredSoftSkills', primary.role.requiredSoftSkills);
 
   return {
     role,
-    providersUsed: successes.map((result) => result.provider),
-    providersFailed: failures,
-    consensus: successes.length === 4 ? 'four-provider' : successes.length > 1 ? 'multi-provider' : 'single-provider',
+    providersUsed: [winner.provider],
+    providersFailed: [],
+    consensus: 'single-provider',
   };
 }
