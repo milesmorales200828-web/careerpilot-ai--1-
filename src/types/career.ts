@@ -77,6 +77,9 @@ export interface JobRoleGuidance {
   preparationPlan?: string[];
   sourceType: 'ai-guidance' | 'sample-demo';
   disclaimer: string;
+  providersUsed?: string[];
+  providersFailed?: string[];
+  providerConsensus?: 'four-provider' | 'multi-provider' | 'single-provider';
 }
 
 export interface VerifiedResource {
