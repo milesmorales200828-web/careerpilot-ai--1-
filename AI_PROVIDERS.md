@@ -20,7 +20,7 @@ CLAUDE_JOB_MODEL=claude-haiku-4-5
 GROQ_JOB_MODEL=llama-3.3-70b-versatile
 ```
 
-At least one provider key is required. All configured providers are called in parallel. If one provider fails, the others can still produce an analysis. The job-search response reports which providers succeeded and which failed. Technical and soft skill requirements use agreement across provider responses when multiple providers succeed.
+At least one provider key is required. All configured providers are started in parallel, and CareerPilot AI returns the first valid response instead of waiting for every provider. Other in-flight requests are cancelled where possible. Each provider request has an 18-second timeout. The job-search response reports which provider supplied the analysis. This fast-first approach prioritizes response time; it does not combine or cross-check every provider's answer.
 
 The final match percentage is still calculated by CareerPilot AI's existing deterministic frontend scoring function; it is not an average of AI-generated percentages.
 
