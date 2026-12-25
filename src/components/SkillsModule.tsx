@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Plus, Search, Sparkles, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Check, Plus, Save, Search, Sparkles, Trash2 } from 'lucide-react';
 import { SAMPLE_DEMO_SKILLS, SKILL_CATALOG } from '../data/sampleData';
 import type { SkillCategory, SkillProficiency, UserSkill } from '../types/career';
 import { ProficiencyDistributionChart } from './SkillGapCharts';
@@ -24,7 +24,14 @@ const PROFICIENCY_LEVELS: { value: SkillProficiency; label: string }[] = [
   { value: 'advanced', label: 'Advanced' },
 ];
 
-export function SkillsModule({ skills, onSaveSkills }: SkillsModuleProps) {
+export function SkillsModule({ skills: savedSkills, onSaveSkills }: SkillsModuleProps) {
+  const [draftSkills, setDraftSkills] = useState<UserSkill[]>(savedSkills);
+  const skills = draftSkills;
+  const hasUnsavedChanges = JSON.stringify(draftSkills) !== JSON.stringify(savedSkills);
+
+  useEffect(() => {
+    setDraftSkills(savedSkills);
+  }, [savedSkills]);
   const [customName, setCustomName] = useState('');
   const [customCategory, setCustomCategory] = useState<SkillCategory>('Technical & Domain');
   const [customProficiency, setCustomProficiency] = useState<SkillProficiency>('intermediate');
@@ -34,10 +41,18 @@ export function SkillsModule({ skills, onSaveSkills }: SkillsModuleProps) {
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const persist = async (nextSkills: UserSkill[], msg?: string) => {
+    setDraftSkills(nextSkills);
+    setFeedback(msg || null);
+  };
+
+  const handleSaveProfile = async () => {
     setSaving(true);
+    setFeedback(null);
     try {
-      await onSaveSkills(nextSkills);
-      if (msg) setFeedback(msg);
+      await onSaveSkills(draftSkills);
+      setFeedback('Profile and skills saved successfully.');
+    } catch {
+      setFeedback('Unable to save profile changes. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -114,9 +129,20 @@ export function SkillsModule({ skills, onSaveSkills }: SkillsModuleProps) {
           </p>
         </div>
 
+        {hasUnsavedChanges && (
+          <button
+            type="button"
+            onClick={() => void handleSaveProfile()}
+            disabled={saving}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white text-sm font-medium transition-colors whitespace-nowrap shadow-lg shadow-violet-600/20"
+          >
+            {saving ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+            <span>{saving ? 'Saving...' : 'Save Profile'}</span>
+          </button>
+        )}
         <button
           type="button"
-          onClick={() => void loadSampleStarterSkills()}
+          onClick={() => void loadSampleStarterSkills()
           disabled={saving}
           className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0D1326] text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-violet-500 transition-colors whitespace-nowrap shrink-0"
         >
