@@ -679,7 +679,7 @@ Include:
 - Required technical and soft skills
 - Personalized eligibility explanation
 - Priority learning plan
-- Concrete preparation steps`,
+- Concrete preparation steps\n- 3 to 6 concise candidate verification questions tailored to this role. Ask only for facts that could affect eligibility, such as qualification, specialization, graduation year, age, work experience, licence, certification, portfolio or exam status when genuinely relevant. Do not ask for name, email, city or unrelated personal data. Do not assume the candidate has experience. Phrase questions neutrally and allow answers such as 'No experience yet' or 'Not applicable'.`,
         config: {
           thinkingConfig: {
             thinkingLevel: ThinkingLevel.LOW,
@@ -711,6 +711,10 @@ Include:
                 items: { type: Type.STRING },
               },
               experienceRequirement: { type: Type.STRING },
+              verificationQuestions: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+              },
               eligibilityExplanation: { type: Type.STRING },
               recommendedNextSteps: {
                 type: Type.ARRAY,
@@ -747,6 +751,7 @@ Include:
               'requiredTechnicalSkills',
               'requiredSoftSkills',
               'experienceRequirement',
+              'verificationQuestions',
               'eligibilityExplanation',
               'recommendedNextSteps',
               'priorityLearningPlan',
@@ -807,6 +812,12 @@ Include:
             r.experienceRequirement,
             220,
           ),
+          verificationQuestions: Array.isArray(r.verificationQuestions)
+            ? r.verificationQuestions
+                .slice(0, 6)
+                .map((x) => sanitizeText(x, 220))
+                .filter(Boolean)
+            : [],
           eligibilityExplanation: sanitizeText(
             r.eligibilityExplanation,
             1200,
