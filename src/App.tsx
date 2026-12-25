@@ -98,7 +98,7 @@ function loadInitialGuestProfile(): UserProfile {
   return {
     ...createEmptyProfile('guest', '', ''),
     fullName: '',
-    interests: ['Software Engineering', 'Data Science & Analytics'],
+    interests: [],
     profileCompleted: false,
   };
 }
@@ -114,16 +114,9 @@ function CareerPilotWorkspace() {
   });
 
   const [profile, setProfile] = useState<UserProfile>(loadInitialGuestProfile);
-  const [activeSection, setActiveSection] = useState<AppSection>(() => {
-    const initial = loadInitialGuestProfile();
-    let skipped = false;
-    try {
-      skipped = localStorage.getItem(ONBOARDING_SKIPPED_KEY) === 'true';
-    } catch {
-      skipped = false;
-    }
-    return !initial.profileCompleted && !skipped ? 'profile' : 'dashboard';
-  });
+  // Job discovery is the first step. Profile details are optional until a
+  // selected role identifies which qualifications actually need to be checked.
+  const [activeSection, setActiveSection] = useState<AppSection>('dashboard');
   const [sectionHistory, setSectionHistory] = useState<AppSection[]>([]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -210,11 +203,8 @@ function CareerPilotWorkspace() {
         }
 
         setProfile(loadedProfile);
-        if (!loadedProfile.profileCompleted) {
-          setActiveSection('profile');
-        } else {
-          setActiveSection((prev) => (prev === 'profile' ? 'dashboard' : prev));
-        }
+        // Never block job search behind a full profile wizard.
+        setActiveSection((prev) => (prev === 'profile' ? 'dashboard' : prev));
 
         const [jobs, roadmaps, searches, chats] = await Promise.all([
           listSavedJobs(firebaseUser.uid, loadedProfile),
@@ -504,7 +494,7 @@ function CareerPilotWorkspace() {
     setSelectedGapRole(null);
     setRoadmapRoleQuery('');
     setSectionHistory([]);
-    setActiveSection('profile');
+    setActiveSection('dashboard');
   };
 
   const handleInspectGap = (job: JobRoleGuidance) => {
