@@ -43,6 +43,7 @@ export function JobSearchModule({
   const [queryInput, setQueryInput] = useState(pendingSearchQuery || activeSearchResult?.jobTitle || '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [verificationAnswers, setVerificationAnswers] = useState<Record<string, string>>({});
 
   const runSearch = async (targetTitle: string) => {
     const clean = targetTitle.trim();
@@ -199,6 +200,34 @@ export function JobSearchModule({
               </p>
             </div>
           </div>
+
+          {activeSearchResult.verificationQuestions && activeSearchResult.verificationQuestions.length > 0 && (
+            <section className="pt-5 border-t border-slate-100 dark:border-slate-800/80 space-y-3">
+              <div>
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">A few questions about this job</h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Answer only what applies to you. These questions are tailored to this role and do not assume you have work experience.</p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {activeSearchResult.verificationQuestions.map((question, index) => {
+                  const answerKey = activeSearchResult.id + ':' + index;
+                  return (
+                    <label key={answerKey} className="block space-y-1.5">
+                      <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{index + 1}. {question}</span>
+                      <input
+                        type="text"
+                        value={verificationAnswers[answerKey] || ''}
+                        onChange={(event) => setVerificationAnswers((current) => ({ ...current, [answerKey]: event.target.value }))}
+                        placeholder="Your answer (or Not applicable)"
+                        maxLength={300}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#070B19] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Your answers remain in this screen for this session. Check the exact vacancy notice before treating any requirement as official.</p>
+            </section>
+          )}
 
           {/* Skills Comparison */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-5 border-t border-slate-100 dark:border-slate-800/80 text-xs">
