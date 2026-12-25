@@ -116,7 +116,7 @@ async function callProvider(
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: process.env.CLAUDE_JOB_MODEL || 'claude-3-5-haiku-latest',
+        model: process.env.CLAUDE_JOB_MODEL || 'claude-haiku-4-5',
         max_tokens: 2200,
         system: 'You are a careful occupational analyst. Return valid JSON only.',
         messages: [{ role: 'user', content: prompt }],
