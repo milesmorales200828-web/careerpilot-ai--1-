@@ -38,6 +38,8 @@ export function EligibilityModule({
   const [industryFilter, setIndustryFilter] = useState<string>('All');
   const [jobTitleInput, setJobTitleInput] = useState('');
   const [verificationAnswers, setVerificationAnswers] = useState<Record<string, string>>({});
+  const [assessments, setAssessments] = useState<Record<string, CandidateAssessment>>({});
+  const [assessmentLoading, setAssessmentLoading] = useState<string | null>(null);
 
   const sampleComputed = useMemo(
     () => SAMPLE_DEMO_ROLES.map((r) => computeWeightedJobMatch(profile, r)),
@@ -58,6 +60,25 @@ export function EligibilityModule({
     return ['All', ...Array.from(new Set(base.map((r) => r.industry)))];
   }, [aiRoles, sampleComputed]);
 
+
+  const evaluateCandidateAnswers = async (role: JobRoleGuidance) => {
+    setAssessmentLoading(role.id);
+    setError(null);
+    try {
+      const answers = (role.verificationQuestions || []).map((_, index) => verificationAnswers[role.id + ':' + index] || '');
+      const data = await postJson<{ assessment?: CandidateAssessment; error?: string }>('/api/ai/verify-job', {
+        jobTitle: role.jobTitle,
+        questions: role.verificationQuestions || [],
+        answers,
+      });
+      if (!data.assessment) throw new Error(data.error || 'Could not assess these answers.');
+      setAssessments((current) => ({ ...current, [role.id]: data.assessment! }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to assess your answers.');
+    } finally {
+      setAssessmentLoading(null);
+    }
+  };
 
   const runJobFirstSearch = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -227,6 +248,29 @@ export function EligibilityModule({
                     })}
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">Your answers are collected here for this session. Confirm the exact vacancy notice before treating any requirement as an official eligibility rule.</p>
+
+                  <button
+                    type="button"
+                    disabled={assessmentLoading === role.id || role.verificationQuestions.some((_, index) => !(verificationAnswers[role.id + ':' + index] || '').trim())}
+                    onClick={() => void evaluateCandidateAnswers(role)}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-xs font-medium"
+                  >
+                    {assessmentLoading === role.id ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+                    Review My Answers
+                  </button>
+                  {assessments[role.id] && (
+                    <div className="rounded-lg border border-slate-200 dark:border-slate-700 p-3 space-y-2 text-xs">
+                      <div className="font-semibold text-slate-900 dark:text-white">
+                        Preliminary result: {assessments[role.id].status === 'likely_meeting' ? 'Likely meets the answers reviewed' : assessments[role.id].status === 'likely_not_meeting' ? 'Possible requirement gap' : 'Needs manual review'}
+                      </div>
+                      <p className="text-slate-700 dark:text-slate-300">{assessments[role.id].summary}</p>
+                      {assessments[role.id].supportingPoints.length > 0 && <p className="text-emerald-700 dark:text-emerald-400">Supporting details: {assessments[role.id].supportingPoints.join(' · ')}</p>}
+                      {assessments[role.id].concerns.length > 0 && <p className="text-rose-700 dark:text-rose-400">Concerns: {assessments[role.id].concerns.join(' · ')}</p>}
+                      {assessments[role.id].missingInformation.length > 0 && <p className="text-amber-700 dark:text-amber-400">Still needed: {assessments[role.id].missingInformation.join(' · ')}</p>}
+                      <p className="text-slate-500 dark:text-slate-400">{assessments[role.id].disclaimer}</p>
+                    </div>
+                  )}
+
                 </section>
               )}
 
