@@ -120,7 +120,7 @@ export function EligibilityModule({
           <p>
             {aiRoles.length > 0
               ? 'Showing AI-generated role guidance. Match percentages reflect only the technical and soft skills listed in your profile; education and experience are excluded.'
-              : 'Showing sample demonstration roles scored against your listed skills. Click "Run AI Eligibility Analysis" to generate personalized AI role guidance across industries.'}
+              : 'Enter a target job title above to identify its requirements first. Sample roles are illustrative examples only.'}
           </p>
           <p className="text-slate-500 dark:text-slate-400">
             Note: Guidance is advisory only and does not represent live job openings or guarantee employment without verified employer requirements.
