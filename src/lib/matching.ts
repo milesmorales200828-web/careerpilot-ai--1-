@@ -3,8 +3,8 @@ import type { JobRoleGuidance, UserProfile, UserSkill, WeightedBreakdown } from 
 function normalize(str: string): string {
   return str
     .toLowerCase()
-    .replace(/[^a-z0-9+#.\\s]/g, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/[^a-z0-9+#.\s]/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
