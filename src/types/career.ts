@@ -62,6 +62,7 @@ export interface JobRoleGuidance {
   requiredTechnicalSkills: string[];
   requiredSoftSkills: string[];
   experienceRequirement: string;
+  verificationQuestions?: string[];
   matchingSkills: string[];
   missingSkills: string[];
   unassessedSkills: string[];
