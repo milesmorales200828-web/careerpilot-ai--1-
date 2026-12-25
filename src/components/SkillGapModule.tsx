@@ -51,6 +51,8 @@ export function SkillGapModule({
     [profile.skills],
   );
 
+  // Skill-match scoring intentionally includes only technical and soft skills.
+  // Education and work experience are separate eligibility context, never score inputs.
   const weights = [
     {
       label: 'Technical Skills',
@@ -62,19 +64,7 @@ export function SkillGapModule({
       label: 'Soft Skills',
       score: activeRole.breakdown.softScore,
       max: activeRole.breakdown.softMax,
-      detail: 'Assessed communication, collaboration, and domain soft competencies',
-    },
-    {
-      label: 'Education Alignment',
-      score: activeRole.breakdown.educationScore,
-      max: activeRole.breakdown.educationMax,
-      detail: 'Degree tier & specialization overlap against required qualifications',
-    },
-    {
-      label: 'Experience Alignment',
-      score: activeRole.breakdown.experienceScore,
-      max: activeRole.breakdown.experienceMax,
-      detail: `${profile.workExperienceYears} yrs vs. "${activeRole.experienceRequirement}"`,
+      detail: 'Your listed soft skills compared with the role requirements',
     },
   ];
 
@@ -86,7 +76,7 @@ export function SkillGapModule({
             Skill Gap Comparison Dashboard
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-            Transparent weighted diagnostic comparing your profile against target role requirements.
+            Skill-only comparison of your listed technical and soft skills against target role requirements. Education and work experience do not affect this score.
           </p>
         </div>
 
