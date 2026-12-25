@@ -35,6 +35,7 @@ export interface RawRoleSpec {
   requiredTechnicalSkills: string[];
   requiredSoftSkills: string[];
   experienceRequirement: string;
+  verificationQuestions?: string[];
   eligibilityExplanation: string;
   recommendedNextSteps: string[];
   priorityLearningPlan?: {
@@ -139,6 +140,7 @@ export function computeWeightedJobMatch(
     requiredTechnicalSkills: technicalRequirements,
     requiredSoftSkills: softRequirements,
     experienceRequirement: role.experienceRequirement,
+    verificationQuestions: role.verificationQuestions || [],
     matchingSkills,
     missingSkills,
     unassessedSkills,
