@@ -90,10 +90,13 @@ export function computeWeightedJobMatch(
 
       const credit = proficiencyCredit(matched.proficiency);
       earned += credit;
-      matchingSkills.push(`${requiredSkill} (${matched.proficiency[0].toUpperCase()}${matched.proficiency.slice(1)})`);
 
+      // Keep the display groups mutually exclusive: beginner skills are listed
+      // only under Needs Assessment, while intermediate/advanced are Available.
       if (matched.proficiency === 'beginner') {
         unassessedSkills.push(`${requiredSkill} (Beginner — Needs Improvement)`);
+      } else {
+        matchingSkills.push(`${requiredSkill} (${matched.proficiency[0].toUpperCase()}${matched.proficiency.slice(1)})`);
       }
     }
 
