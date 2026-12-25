@@ -232,8 +232,8 @@ export function ProfileModule({
         <div>
           <h2 className="font-display text-xl font-semibold text-slate-900 dark:text-white">
             {isOnboardingPrompt && !form.profileCompleted
-              ? 'Welcome to CareerPilot AI — Tell Us About Yourself'
-              : 'Career Profile & Registration'}
+              ? 'Optional Career Profile'
+              : 'Optional Career Profile'}
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
             Optional saved details can speed up future checks. You can leave this profile empty; each selected job asks only for information relevant to its requirements.
