@@ -635,6 +635,74 @@ ${context}`,
     }
   });
 
+  // MODULE 4A: Evaluate answers against role-specific requirements
+  app.post('/api/ai/verify-job', async (req, res) => {
+    const ai = getGeminiClient();
+    if (!ai) {
+      return res.status(500).json({ error: 'GEMINI_API_KEY is not configured.' });
+    }
+
+    const jobTitle = sanitizeText(req.body?.jobTitle, 120);
+    const rawQuestions = Array.isArray(req.body?.questions) ? req.body.questions : [];
+    const rawAnswers = Array.isArray(req.body?.answers) ? req.body.answers : [];
+    const questions = rawQuestions.slice(0, 6).map((item: unknown) => sanitizeText(item, 220)).filter(Boolean);
+    const answers = rawAnswers.slice(0, 6).map((item: unknown) => sanitizeText(item, 300));
+
+    if (jobTitle.length < 2 || questions.length === 0 || answers.length !== questions.length) {
+      return res.status(400).json({ error: 'A job title and answers to its verification questions are required.' });
+    }
+    if (answers.some((answer: string) => !answer)) {
+      return res.status(400).json({ error: 'Please answer every job-specific question, or enter Not applicable.' });
+    }
+
+    try {
+      const response = await generateWithRetry(ai, {
+        contents: `Assess these candidate answers for the role "${jobTitle}".
+Questions and answers:
+${questions.map((question: string, index: number) => `${index + 1}. ${question}\nAnswer: ${answers[index]}`).join('\n\n')}
+
+Return a cautious preliminary assessment only. Do not invent statutory, employer, age, degree, licence or experience requirements. If the role or jurisdiction is unclear, or the answer does not establish a requirement, use "needs_review". Never infer that the candidate has experience. Distinguish missing information from a failed requirement. A "likely_not_meeting" result is allowed only when an answer clearly conflicts with a stated requirement. State that the exact vacancy notice and jurisdiction-specific rules must be checked by a human.`,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          systemInstruction: 'You are a cautious job eligibility screening assistant. Assess only evidence present in the supplied questions and answers. Never make a legally binding eligibility decision.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              status: { type: Type.STRING, enum: ['likely_meeting', 'likely_not_meeting', 'needs_review'] },
+              summary: { type: Type.STRING },
+              supportingPoints: { type: Type.ARRAY, items: { type: Type.STRING } },
+              concerns: { type: Type.ARRAY, items: { type: Type.STRING } },
+              missingInformation: { type: Type.ARRAY, items: { type: Type.STRING } },
+              disclaimer: { type: Type.STRING },
+            },
+            required: ['status', 'summary', 'supportingPoints', 'concerns', 'missingInformation', 'disclaimer'],
+          },
+        },
+      });
+
+      const result = JSON.parse(extractJsonBlock(response.text || '{}')) as Record<string, unknown>;
+      const allowedStatuses = ['likely_meeting', 'likely_not_meeting', 'needs_review'];
+      const status = allowedStatuses.includes(String(result.status)) ? String(result.status) : 'needs_review';
+      const toList = (value: unknown) => Array.isArray(value)
+        ? value.slice(0, 6).map((item) => sanitizeText(item, 260)).filter(Boolean)
+        : [];
+
+      return res.json({
+        assessment: {
+          status,
+          summary: sanitizeText(result.summary, 900),
+          supportingPoints: toList(result.supportingPoints),
+          concerns: toList(result.concerns),
+          missingInformation: toList(result.missingInformation),
+          disclaimer: sanitizeText(result.disclaimer, 500) || 'Preliminary AI guidance only. Verify the official vacancy notice before relying on this assessment.',
+        },
+      });
+    } catch (err) {
+      return handleGeminiError(res, err);
+    }
+  });
+
   // MODULE 4: Job Search and Role Gap Analysis
   app.post('/api/ai/job-search', async (req, res) => {
     const ai = getGeminiClient();
