@@ -383,7 +383,7 @@ export function ProfileModule({
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                Country *
+                Country (Optional)
               </label>
               <input
                 type="text"
@@ -397,7 +397,7 @@ export function ProfileModule({
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                State / Province *
+                State / Province (Optional)
               </label>
               <input
                 type="text"
@@ -411,7 +411,7 @@ export function ProfileModule({
 
             <div className="sm:col-span-2">
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                City *
+                City (Optional)
               </label>
               <input
                 type="text"
