@@ -7,7 +7,7 @@ import {
   BookOpen,
   Info,
   Loader2,
-  Sparkles,
+  Search,
 } from 'lucide-react';
 import { SAMPLE_DEMO_ROLES } from '../data/sampleData';
 import { postJson } from '../lib/api';
@@ -36,6 +36,7 @@ export function EligibilityModule({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [industryFilter, setIndustryFilter] = useState<string>('All');
+  const [jobTitleInput, setJobTitleInput] = useState('');
 
   const sampleComputed = useMemo(
     () => SAMPLE_DEMO_ROLES.map((r) => computeWeightedJobMatch(profile, r)),
@@ -55,6 +56,32 @@ export function EligibilityModule({
     const base = aiRoles.length > 0 ? aiRoles : sampleComputed;
     return ['All', ...Array.from(new Set(base.map((r) => r.industry)))];
   }, [aiRoles, sampleComputed]);
+
+
+  const runJobFirstSearch = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const queryTitle = jobTitleInput.trim();
+    if (queryTitle.length < 2) {
+      setError('Enter a job title with at least 2 characters.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await postJson<{ role?: RawRoleSpec; error?: string }>('/api/ai/job-search', {
+        queryTitle,
+        profile,
+      });
+      if (!data.role) throw new Error(data.error || 'Unable to identify this job role.');
+      const role = computeWeightedJobMatch(profile, data.role);
+      onSetAiRoles([role]);
+      setIndustryFilter('All');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to analyze this job title.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const runAnalysis = async () => {
     setLoading(true);
@@ -80,23 +107,30 @@ export function EligibilityModule({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="font-display text-xl font-semibold text-slate-900 dark:text-white">
-            AI Job Eligibility Analysis
+            Start with Your Target Job
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-            Compares your listed technical and soft skills with each role's required skills. Education and experience do not increase the skill-match percentage.
+            Choose a job title first. CareerPilot will identify its requirements before asking you for relevant details.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void runAnalysis()}
-          disabled={loading}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0"
-        >
-          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-          <span>{loading ? 'Analyzing Profile...' : 'Run AI Eligibility Analysis'}</span>
-        </button>
+        <span className="text-xs text-slate-500 dark:text-slate-400">No full profile form is required to begin.</span>
       </div>
+
+      <form onSubmit={runJobFirstSearch} className="rounded-xl border border-violet-200 dark:border-violet-900/60 bg-white dark:bg-[#0D1326] p-4 sm:p-5 flex flex-col sm:flex-row gap-3">
+        <input
+          type="text"
+          value={jobTitleInput}
+          onChange={(event) => setJobTitleInput(event.target.value)}
+          placeholder="Enter a job title (e.g. Data Analyst, Web Developer)"
+          maxLength={120}
+          className="flex-1 min-w-0 px-4 py-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#070B19] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+        />
+        <button type="submit" disabled={loading} className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white text-sm font-medium whitespace-nowrap">
+          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+          <span>{loading ? 'Checking Job...' : 'Find Job Requirements'}</span>
+        </button>
+      </form>
 
       {/* Transparency & Disclaimer Notice */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] px-4 py-3 flex items-start gap-3 text-xs text-slate-600 dark:text-slate-300">
