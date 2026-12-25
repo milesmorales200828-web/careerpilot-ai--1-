@@ -4,7 +4,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { analyzeJobWithProviders } from './server/multiProviderJobAnalysis';
+import { analyzeJobWithProviders } from './server/multiProviderJobAnalysis.js';
 import {
   GoogleGenAI,
   ThinkingLevel,
