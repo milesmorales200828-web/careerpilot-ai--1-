@@ -14,6 +14,15 @@ import { postJson } from '../lib/api';
 import { computeWeightedJobMatch, type RawRoleSpec } from '../lib/matching';
 import type { JobRoleGuidance, UserProfile } from '../types/career';
 
+type CandidateAssessment = {
+  status: 'likely_meeting' | 'likely_not_meeting' | 'needs_review';
+  summary: string;
+  supportingPoints: string[];
+  concerns: string[];
+  missingInformation: string[];
+  disclaimer: string;
+};
+
 interface EligibilityModuleProps {
   profile: UserProfile;
   aiRoles: JobRoleGuidance[];
