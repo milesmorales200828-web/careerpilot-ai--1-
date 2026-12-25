@@ -222,7 +222,7 @@ export function SkillGapModule({
           </div>
           {activeRole.missingSkills.length === 0 ? (
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              You possess every required technical skill for this role!
+              No required skills are missing from your profile.
             </p>
           ) : (
             <ul className="space-y-2">
