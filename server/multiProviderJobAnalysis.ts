@@ -81,6 +81,7 @@ async function callProvider(
   signal: AbortSignal,
 ): Promise<ProviderResult> {
   const prompt = buildPrompt(jobTitle, profileContext);
+  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(18000)]);
   let response: Response;
 
   if (provider === 'Gemini') {
@@ -93,7 +94,7 @@ async function callProvider(
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
       }),
-      signal,
+      signal: requestSignal,
     });
   } else if (provider === 'OpenAI') {
     response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -105,7 +106,7 @@ async function callProvider(
         response_format: { type: 'json_object' },
         temperature: 0.2,
       }),
-      signal,
+      signal: requestSignal,
     });
   } else if (provider === 'Claude') {
     response = await fetch('https://api.anthropic.com/v1/messages', {
@@ -121,7 +122,7 @@ async function callProvider(
         system: 'You are a careful occupational analyst. Return valid JSON only.',
         messages: [{ role: 'user', content: prompt }],
       }),
-      signal,
+      signal: requestSignal,
     });
   } else {
     response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -133,35 +134,13 @@ async function callProvider(
         response_format: { type: 'json_object' },
         temperature: 0.2,
       }),
-      signal,
+      signal: requestSignal,
     });
   }
 
   const raw = await readProviderResponse(response, provider);
   if (!raw.trim()) throw new Error(`${provider} returned an empty response.`);
   return { provider, role: extractJson(raw) };
-}
-
-function asStringArray(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0) : [];
-}
-
-function consensusSkills(results: ProviderResult[], field: 'requiredTechnicalSkills' | 'requiredSoftSkills', fallback: unknown): string[] {
-  const votes = new Map<string, { label: string; count: number }>();
-  for (const result of results) {
-    const seen = new Set<string>();
-    for (const skill of asStringArray(result.role[field])) {
-      const key = skill.toLowerCase().replace(/[^a-z0-9+#.]+/g, ' ').trim();
-      if (!key || seen.has(key)) continue;
-      seen.add(key);
-      const current = votes.get(key);
-      votes.set(key, { label: current?.label || skill.trim(), count: (current?.count || 0) + 1 });
-    }
-  }
-
-  const threshold = results.length >= 3 ? 2 : 1;
-  const agreed = [...votes.values()].filter((vote) => vote.count >= threshold).map((vote) => vote.label);
-  return (agreed.length ? agreed : asStringArray(fallback)).slice(0, field === 'requiredTechnicalSkills' ? 14 : 8);
 }
 
 export async function analyzeJobWithProviders(
