@@ -83,25 +83,6 @@ export function EligibilityModule({
     }
   };
 
-  const runAnalysis = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await postJson<{ roles?: RawRoleSpec[]; error?: string }>('/api/ai/eligibility', {
-        profile,
-      });
-      const computed = (data.roles || [])
-        .map((r) => computeWeightedJobMatch(profile, r))
-        .sort((a, b) => b.matchPercentage - a.matchPercentage);
-      onSetAiRoles(computed);
-      setIndustryFilter('All');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to complete eligibility analysis.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
