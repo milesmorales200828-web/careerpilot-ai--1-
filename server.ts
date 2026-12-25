@@ -4,6 +4,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { analyzeJobWithProviders } from './server/multiProviderJobAnalysis';
 import {
   GoogleGenAI,
   ThinkingLevel,
@@ -453,9 +454,17 @@ async function createServer() {
 
   // Health check
   app.get('/api/health', (_req, res) => {
+    const providersConfigured = [
+      (resolveApiKey() ? 'Gemini' : null),
+      (process.env.OPENAI_API_KEY ? 'OpenAI' : null),
+      (process.env.ANTHROPIC_API_KEY ? 'Claude' : null),
+      (process.env.GROQ_API_KEY ? 'Groq' : null),
+    ].filter((provider): provider is string => Boolean(provider));
+
     res.json({
       status: 'ok',
-      aiConfigured: Boolean(resolveApiKey()),
+      aiConfigured: providersConfigured.length > 0,
+      providersConfigured,
     });
   });
 
@@ -637,224 +646,65 @@ ${context}`,
 
   // MODULE 4: Job Search and Role Gap Analysis
   app.post('/api/ai/job-search', async (req, res) => {
-    const ai = getGeminiClient();
-
-    if (!ai) {
-      return res.status(500).json({
-        error: 'GEMINI_API_KEY is not configured.',
-      });
-    }
-
     const queryTitle = sanitizeText(req.body?.queryTitle, 120);
 
     if (!queryTitle || queryTitle.length < 2) {
-      return res.status(400).json({
-        error: 'Please enter a valid job title.',
-      });
+      return res.status(400).json({ error: 'Please enter a valid job title.' });
     }
 
     const profile = (req.body?.profile || {}) as ProfileInput;
     const context = formatProfileContext(profile);
-
-    const cacheKey =
-      `search:${queryTitle.toLowerCase()}:${context}`;
-
+    const cacheKey = `search:v2:${queryTitle.toLowerCase()}:${context}`;
     const cached = getCached<{ role: unknown }>(cacheKey);
-
-    if (cached) {
-      return res.json(cached);
-    }
+    if (cached) return res.json(cached);
 
     try {
-      const response = await generateWithRetry(ai, {
-        contents: `Provide a thorough career role analysis for the target job title: "${queryTitle}".
-
-Compare standard industry expectations against this user's profile:
-${context}
-
-Include:
-- Core responsibilities
-- Required qualifications
-- Regional or government exam requirements where relevant
-- Required technical and soft skills
-- Personalized eligibility explanation
-- Priority learning plan
-- Concrete preparation steps`,
-        config: {
-          thinkingConfig: {
-            thinkingLevel: ThinkingLevel.LOW,
-          },
-          systemInstruction:
-            'You are a career diagnostics specialist. Provide accurate structured role guidance for any profession. Never fabricate live job postings or guaranteed salary claims.',
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              id: { type: Type.STRING },
-              jobTitle: { type: Type.STRING },
-              industry: { type: Type.STRING },
-              description: { type: Type.STRING },
-              responsibilities: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              requiredQualifications: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              requiredTechnicalSkills: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              requiredSoftSkills: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              experienceRequirement: { type: Type.STRING },
-              eligibilityExplanation: { type: Type.STRING },
-              recommendedNextSteps: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              priorityLearningPlan: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    skill: { type: Type.STRING },
-                    priority: { type: Type.STRING },
-                    whyItMatters: { type: Type.STRING },
-                  },
-                  required: [
-                    'skill',
-                    'priority',
-                    'whyItMatters',
-                  ],
-                },
-              },
-              preparationPlan: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-            },
-            required: [
-              'id',
-              'jobTitle',
-              'industry',
-              'description',
-              'responsibilities',
-              'requiredQualifications',
-              'requiredTechnicalSkills',
-              'requiredSoftSkills',
-              'experienceRequirement',
-              'eligibilityExplanation',
-              'recommendedNextSteps',
-              'priorityLearningPlan',
-              'preparationPlan',
-            ],
-          },
-        },
-      });
-
-      let r: Record<string, unknown>;
-
-      try {
-        r = JSON.parse(
-          extractJsonBlock(response.text || '{}'),
-        ) as Record<string, unknown>;
-      } catch {
-        return res.status(422).json({
-          error:
-            'Could not parse structured job analysis. Please try again.',
-        });
-      }
+      const analysis = await analyzeJobWithProviders(queryTitle, context);
+      const r = analysis.role;
 
       const payload = {
         role: {
           id: `search-${Date.now()}`,
-          jobTitle:
-            sanitizeText(r.jobTitle, 140) || queryTitle,
-          industry:
-            sanitizeText(r.industry, 80) || 'General Industry',
-          description:
-            sanitizeText(r.description, 1500) ||
-            `Role overview for ${queryTitle}.`,
+          jobTitle: sanitizeText(r.jobTitle, 140) || queryTitle,
+          industry: sanitizeText(r.industry, 80) || 'General Industry',
+          description: sanitizeText(r.description, 1500) || `Role overview for ${queryTitle}.`,
           responsibilities: Array.isArray(r.responsibilities)
-            ? r.responsibilities
-                .slice(0, 8)
-                .map((x) => sanitizeText(x, 240))
-            : [],
-          requiredQualifications: Array.isArray(
-            r.requiredQualifications,
-          )
-            ? r.requiredQualifications
-                .slice(0, 8)
-                .map((x) => sanitizeText(x, 240))
-            : [],
-          requiredTechnicalSkills: Array.isArray(
-            r.requiredTechnicalSkills,
-          )
-            ? r.requiredTechnicalSkills
-                .slice(0, 14)
-                .map((x) => sanitizeText(x, 80))
-            : [],
+            ? r.responsibilities.slice(0, 8).map((x) => sanitizeText(x, 240)) : [],
+          requiredQualifications: Array.isArray(r.requiredQualifications)
+            ? r.requiredQualifications.slice(0, 8).map((x) => sanitizeText(x, 240)) : [],
+          requiredTechnicalSkills: Array.isArray(r.requiredTechnicalSkills)
+            ? r.requiredTechnicalSkills.slice(0, 14).map((x) => sanitizeText(x, 80)) : [],
           requiredSoftSkills: Array.isArray(r.requiredSoftSkills)
-            ? r.requiredSoftSkills
-                .slice(0, 8)
-                .map((x) => sanitizeText(x, 80))
-            : [],
-          experienceRequirement: sanitizeText(
-            r.experienceRequirement,
-            220,
-          ),
-          eligibilityExplanation: sanitizeText(
-            r.eligibilityExplanation,
-            1200,
-          ),
-          recommendedNextSteps: Array.isArray(
-            r.recommendedNextSteps,
-          )
-            ? r.recommendedNextSteps
-                .slice(0, 8)
-                .map((x) => sanitizeText(x, 260))
-            : [],
-          priorityLearningPlan: Array.isArray(
-            r.priorityLearningPlan,
-          )
-            ? r.priorityLearningPlan
-                .slice(0, 8)
-                .map((item) => {
-                  const entry = item as Record<string, unknown>;
-
-                  return {
-                    skill: sanitizeText(entry?.skill, 80),
-                    priority:
-                      entry?.priority === 'High' ||
-                      entry?.priority === 'Medium' ||
-                      entry?.priority === 'Foundation'
-                        ? entry.priority
-                        : 'High',
-                    whyItMatters: sanitizeText(
-                      entry?.whyItMatters,
-                      400,
-                    ),
-                  };
-                })
-            : [],
+            ? r.requiredSoftSkills.slice(0, 8).map((x) => sanitizeText(x, 80)) : [],
+          experienceRequirement: sanitizeText(r.experienceRequirement, 220) || 'Varies by employer; entry-level roles may be available.',
+          eligibilityExplanation: sanitizeText(r.eligibilityExplanation, 1200),
+          recommendedNextSteps: Array.isArray(r.recommendedNextSteps)
+            ? r.recommendedNextSteps.slice(0, 8).map((x) => sanitizeText(x, 260)) : [],
+          priorityLearningPlan: Array.isArray(r.priorityLearningPlan)
+            ? r.priorityLearningPlan.slice(0, 8).map((item) => {
+                const entry = item as Record<string, unknown>;
+                return {
+                  skill: sanitizeText(entry?.skill, 80),
+                  priority: entry?.priority === 'High' || entry?.priority === 'Medium' || entry?.priority === 'Foundation'
+                    ? entry.priority : 'High',
+                  whyItMatters: sanitizeText(entry?.whyItMatters, 400),
+                };
+              }) : [],
           preparationPlan: Array.isArray(r.preparationPlan)
-            ? r.preparationPlan
-                .slice(0, 8)
-                .map((x) => sanitizeText(x, 300))
-            : [],
+            ? r.preparationPlan.slice(0, 8).map((x) => sanitizeText(x, 300)) : [],
           sourceType: 'ai-guidance',
         },
+        providersUsed: analysis.providersUsed,
+        providersFailed: analysis.providersFailed,
+        consensus: analysis.consensus,
       };
 
       setCached(cacheKey, payload);
-
       return res.json(payload);
     } catch (err) {
-      return handleGeminiError(res, err);
+      const message = err instanceof Error ? err.message : 'Unable to complete AI job analysis.';
+      console.error('Multi-provider job analysis failed:', message);
+      return res.status(503).json({ error: message });
     }
   });
 
