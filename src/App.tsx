@@ -12,7 +12,7 @@ import { Sidebar } from './components/Sidebar';
 import { SkillGapModule } from './components/SkillGapModule';
 import { SkillsModule } from './components/SkillsModule';
 import { TopBar } from './components/TopBar';
-import { createEmptyProfile, SAMPLE_DEMO_SKILLS } from './data/sampleData';
+import { createEmptyProfile } from './data/sampleData';
 import { auth, googleProvider } from './lib/firebase';
 import {
   clearChatMessages,
@@ -98,7 +98,6 @@ function loadInitialGuestProfile(): UserProfile {
   return {
     ...createEmptyProfile('guest', '', ''),
     fullName: '',
-    skills: SAMPLE_DEMO_SKILLS,
     interests: ['Software Engineering', 'Data Science & Analytics'],
     profileCompleted: false,
   };
@@ -493,8 +492,7 @@ function CareerPilotWorkspace() {
     setProfile({
       ...createEmptyProfile('guest', '', ''),
       fullName: '',
-      skills: SAMPLE_DEMO_SKILLS,
-      profileCompleted: false,
+        profileCompleted: false,
     });
     setSavedJobs([]);
     setSavedRoadmaps([]);
