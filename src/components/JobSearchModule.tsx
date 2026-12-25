@@ -175,6 +175,16 @@ export function JobSearchModule({
               <div className="font-mono-num text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 {activeSearchResult.breakdown.formulaSummary}
               </div>
+              {activeSearchResult.providersUsed && activeSearchResult.providersUsed.length > 0 && (
+                <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1">
+                  AI verified by: {activeSearchResult.providersUsed.join(' + ')}
+                </div>
+              )}
+              {activeSearchResult.providersFailed && activeSearchResult.providersFailed.length > 0 && (
+                <div className="text-[11px] text-amber-600 dark:text-amber-400 mt-1">
+                  Unavailable: {activeSearchResult.providersFailed.join(', ')}
+                </div>
+              )}
             </div>
           </div>
 
