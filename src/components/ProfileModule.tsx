@@ -895,6 +895,24 @@ export function ProfileModule({
             </button>
           )}
         </div>
+
+        {hasUnsavedChanges && (
+          <div className="sticky bottom-3 z-20 mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-violet-400/50 bg-white/95 dark:bg-[#11182B]/95 backdrop-blur-md p-3 shadow-xl shadow-violet-950/10">
+            <div className="text-sm text-slate-700 dark:text-slate-200">
+              <span className="font-semibold">Unsaved profile changes</span>
+              <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">Save to update your profile.</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleSave(true)}
+              disabled={saving}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white text-sm font-semibold whitespace-nowrap"
+            >
+              <Save className="w-4 h-4" />
+              <span>{saving ? 'Saving...' : 'Save Profile'}</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
