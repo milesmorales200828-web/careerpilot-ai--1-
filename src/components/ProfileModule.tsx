@@ -155,27 +155,14 @@ export function ProfileModule({
     return raw || fallback;
   };
 
+  // Profile details are optional. The selected job's verification flow
+  // asks for any qualification or personal facts that genuinely apply.
   const validatePersonalStep = (): boolean => {
-    if (!form.fullName.trim()) {
-      setErrorMessage('Please enter your full name.');
-      setStep(0);
-      return false;
-    }
-    if (!form.email.trim()) {
-      setErrorMessage('Please enter your email address.');
-      setStep(0);
-      return false;
-    }
     if (
       form.age !== null &&
       (!Number.isFinite(form.age) || form.age < 13 || form.age > 120)
     ) {
       setErrorMessage('Age must be between 13 and 120, or left blank.');
-      setStep(0);
-      return false;
-    }
-    if (!form.country.trim() || !form.state.trim() || !form.city.trim()) {
-      setErrorMessage('Please enter your country, state, and city.');
       setStep(0);
       return false;
     }
@@ -249,7 +236,7 @@ export function ProfileModule({
               : 'Career Profile & Registration'}
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-            Your personal details, education, experience, skills, and preferences power every eligibility match, job search, and AI answer.
+            Optional saved details can speed up future checks. You can leave this profile empty; each selected job asks only for information relevant to its requirements.
           </p>
         </div>
         <div className="flex items-center gap-2.5 shrink-0">
@@ -279,9 +266,9 @@ export function ProfileModule({
           <UserCheck className="w-5 h-5 text-violet-600 dark:text-violet-400 shrink-0 mt-0.5" />
           <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
             <span className="font-semibold text-slate-900 dark:text-white">
-              First, let&apos;s collect your personal and career details.
+              Your profile is optional.
             </span>{' '}
-            Complete your personal info, education, work experience, skills slot, and preferences across the 5 steps below—then click Save to enter your home workspace.
+            You do not need to complete these steps to search jobs. Add only details you want CareerPilot to reuse; job-specific questions will collect any required information.
           </div>
         </div>
       )}
@@ -345,7 +332,7 @@ export function ProfileModule({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div className="sm:col-span-2">
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                Full Name *
+                Full Name (Optional)
               </label>
               <input
                 type="text"
@@ -359,7 +346,7 @@ export function ProfileModule({
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                Email Address *
+                Email Address (Optional)
               </label>
               <input
                 type="email"
