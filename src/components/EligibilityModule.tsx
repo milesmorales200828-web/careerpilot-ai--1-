@@ -37,6 +37,7 @@ export function EligibilityModule({
   const [error, setError] = useState<string | null>(null);
   const [industryFilter, setIndustryFilter] = useState<string>('All');
   const [jobTitleInput, setJobTitleInput] = useState('');
+  const [verificationAnswers, setVerificationAnswers] = useState<Record<string, string>>({});
 
   const sampleComputed = useMemo(
     () => SAMPLE_DEMO_ROLES.map((r) => computeWeightedJobMatch(profile, r)),
@@ -200,6 +201,34 @@ export function EligibilityModule({
                   </div>
                 </div>
               </div>
+
+              {role.verificationQuestions && role.verificationQuestions.length > 0 && (
+                <section className="pt-4 border-t border-slate-100 dark:border-slate-800/80 space-y-3">
+                  <div>
+                    <h4 className="text-sm font-semibold text-slate-900 dark:text-white">A few questions about this job</h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Answer only what applies to you. These questions are generated for this role; they do not assume you have work experience.</p>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {role.verificationQuestions.map((question, index) => {
+                      const answerKey = role.id + ':' + index;
+                      return (
+                        <label key={answerKey} className="block space-y-1.5">
+                          <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{index + 1}. {question}</span>
+                          <input
+                            type="text"
+                            value={verificationAnswers[answerKey] || ''}
+                            onChange={(event) => setVerificationAnswers((current) => ({ ...current, [answerKey]: event.target.value }))}
+                            placeholder="Your answer (or Not applicable)"
+                            maxLength={300}
+                            className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#070B19] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Your answers are collected here for this session. Confirm the exact vacancy notice before treating any requirement as an official eligibility rule.</p>
+                </section>
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-4 border-t border-slate-100 dark:border-slate-800/80 text-xs">
                 <div className="space-y-2">
