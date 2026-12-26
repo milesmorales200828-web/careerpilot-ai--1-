@@ -1,6 +1,7 @@
 import {
   BarChart3,
   BookOpen,
+  GraduationCap,
   Briefcase,
   LayoutDashboard,
   MessageSquare,
@@ -30,6 +31,7 @@ const NAV_ITEMS: { id: AppSection; label: string; icon: typeof LayoutDashboard }
   { id: 'search', label: 'Job Search', icon: Search },
   { id: 'gap', label: 'Skill Gap Analysis', icon: BarChart3 },
   { id: 'resources', label: 'RESOURCES', icon: BookOpen },
+  { id: 'classroom', label: 'AI Classroom', icon: GraduationCap },
   { id: 'assistant', label: 'Career Assistant', icon: MessageSquare },
 ];
 
@@ -75,7 +77,7 @@ export function Sidebar({
               className="w-8 h-8 rounded-lg object-cover border border-slate-200 dark:border-slate-700"
             />
             <span className="font-display text-base font-semibold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
-              CareerPilot AI
+              CareerPilot
             </span>
           </button>
 

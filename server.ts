@@ -4,6 +4,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { analyzeJobWithProviders } from './server/multiProviderJobAnalysis.js';
 import {
   GoogleGenAI,
   ThinkingLevel,
@@ -453,9 +454,17 @@ async function createServer() {
 
   // Health check
   app.get('/api/health', (_req, res) => {
+    const providersConfigured = [
+      (resolveApiKey() ? 'Gemini' : null),
+      (process.env.OPENAI_API_KEY ? 'OpenAI' : null),
+      (process.env.ANTHROPIC_API_KEY ? 'Claude' : null),
+      (process.env.GROQ_API_KEY ? 'Groq' : null),
+    ].filter((provider): provider is string => Boolean(provider));
+
     res.json({
       status: 'ok',
-      aiConfigured: Boolean(resolveApiKey()),
+      aiConfigured: providersConfigured.length > 0,
+      providersConfigured,
     });
   });
 
@@ -705,35 +714,20 @@ Return a cautious preliminary assessment only. Do not invent statutory, employer
 
   // MODULE 4: Job Search and Role Gap Analysis
   app.post('/api/ai/job-search', async (req, res) => {
-    const ai = getGeminiClient();
-
-    if (!ai) {
-      return res.status(500).json({
-        error: 'GEMINI_API_KEY is not configured.',
-      });
-    }
-
     const queryTitle = sanitizeText(req.body?.queryTitle, 120);
 
     if (!queryTitle || queryTitle.length < 2) {
-      return res.status(400).json({
-        error: 'Please enter a valid job title.',
-      });
+      return res.status(400).json({ error: 'Please enter a valid job title.' });
     }
 
     const profile = (req.body?.profile || {}) as ProfileInput;
     const context = formatProfileContext(profile);
-
-    const cacheKey =
-      `search:${queryTitle.toLowerCase()}:${context}`;
-
+    const cacheKey = `search:v2:${queryTitle.toLowerCase()}:${context}`;
     const cached = getCached<{ role: unknown }>(cacheKey);
-
-    if (cached) {
-      return res.json(cached);
-    }
+    if (cached) return res.json(cached);
 
     try {
+<<<<<<< HEAD
       const response = await generateWithRetry(ai, {
         contents: `Provide a thorough career role analysis for the target job title: "${queryTitle}".
 
@@ -841,37 +835,25 @@ Include:
             'Could not parse structured job analysis. Please try again.',
         });
       }
+=======
+      const analysis = await analyzeJobWithProviders(queryTitle, context);
+      const r = analysis.role;
+>>>>>>> 602ddaf3183d1912ea9907b40bfdb0b099d6611d
 
       const payload = {
         role: {
           id: `search-${Date.now()}`,
-          jobTitle:
-            sanitizeText(r.jobTitle, 140) || queryTitle,
-          industry:
-            sanitizeText(r.industry, 80) || 'General Industry',
-          description:
-            sanitizeText(r.description, 1500) ||
-            `Role overview for ${queryTitle}.`,
+          jobTitle: sanitizeText(r.jobTitle, 140) || queryTitle,
+          industry: sanitizeText(r.industry, 80) || 'General Industry',
+          description: sanitizeText(r.description, 1500) || `Role overview for ${queryTitle}.`,
           responsibilities: Array.isArray(r.responsibilities)
-            ? r.responsibilities
-                .slice(0, 8)
-                .map((x) => sanitizeText(x, 240))
-            : [],
-          requiredQualifications: Array.isArray(
-            r.requiredQualifications,
-          )
-            ? r.requiredQualifications
-                .slice(0, 8)
-                .map((x) => sanitizeText(x, 240))
-            : [],
-          requiredTechnicalSkills: Array.isArray(
-            r.requiredTechnicalSkills,
-          )
-            ? r.requiredTechnicalSkills
-                .slice(0, 14)
-                .map((x) => sanitizeText(x, 80))
-            : [],
+            ? r.responsibilities.slice(0, 8).map((x) => sanitizeText(x, 240)) : [],
+          requiredQualifications: Array.isArray(r.requiredQualifications)
+            ? r.requiredQualifications.slice(0, 8).map((x) => sanitizeText(x, 240)) : [],
+          requiredTechnicalSkills: Array.isArray(r.requiredTechnicalSkills)
+            ? r.requiredTechnicalSkills.slice(0, 14).map((x) => sanitizeText(x, 80)) : [],
           requiredSoftSkills: Array.isArray(r.requiredSoftSkills)
+<<<<<<< HEAD
             ? r.requiredSoftSkills
                 .slice(0, 8)
                 .map((x) => sanitizeText(x, 80))
@@ -920,19 +902,143 @@ Include:
                   };
                 })
             : [],
+=======
+            ? r.requiredSoftSkills.slice(0, 8).map((x) => sanitizeText(x, 80)) : [],
+          experienceRequirement: sanitizeText(r.experienceRequirement, 220) || 'Varies by employer; entry-level roles may be available.',
+          eligibilityExplanation: sanitizeText(r.eligibilityExplanation, 1200),
+          recommendedNextSteps: Array.isArray(r.recommendedNextSteps)
+            ? r.recommendedNextSteps.slice(0, 8).map((x) => sanitizeText(x, 260)) : [],
+          priorityLearningPlan: Array.isArray(r.priorityLearningPlan)
+            ? r.priorityLearningPlan.slice(0, 8).map((item) => {
+                const entry = item as Record<string, unknown>;
+                return {
+                  skill: sanitizeText(entry?.skill, 80),
+                  priority: entry?.priority === 'High' || entry?.priority === 'Medium' || entry?.priority === 'Foundation'
+                    ? entry.priority : 'High',
+                  whyItMatters: sanitizeText(entry?.whyItMatters, 400),
+                };
+              }) : [],
+>>>>>>> 602ddaf3183d1912ea9907b40bfdb0b099d6611d
           preparationPlan: Array.isArray(r.preparationPlan)
-            ? r.preparationPlan
-                .slice(0, 8)
-                .map((x) => sanitizeText(x, 300))
-            : [],
+            ? r.preparationPlan.slice(0, 8).map((x) => sanitizeText(x, 300)) : [],
           sourceType: 'ai-guidance',
         },
+        providersUsed: analysis.providersUsed,
+        providersFailed: analysis.providersFailed,
+        consensus: analysis.consensus,
       };
 
       setCached(cacheKey, payload);
-
       return res.json(payload);
     } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unable to complete AI job analysis.';
+      console.error('Multi-provider job analysis failed:', message);
+      return res.status(503).json({ error: message });
+    }
+  });
+
+  // MODULE 5: AI Classroom lesson generation
+  app.post('/api/ai/classroom/lesson', async (req, res) => {
+    const ai = getGeminiClient();
+    if (!ai) {
+      return res.status(500).json({ error: 'GEMINI_API_KEY is not configured.' });
+    }
+
+    const role = sanitizeText(req.body?.role, 120);
+    const topic = sanitizeText(req.body?.topic, 160);
+    const level = ['Beginner', 'Intermediate', 'Advanced'].includes(req.body?.level)
+      ? req.body.level
+      : 'Beginner';
+
+    if (role.length < 2 || topic.length < 2) {
+      return res.status(400).json({ error: 'Please provide a career role and lesson topic.' });
+    }
+
+    const profile = (req.body?.profile || {}) as ProfileInput;
+    const context = formatProfileContext(profile);
+    const cacheKey = `classroom:v1:${role.toLowerCase()}:${topic.toLowerCase()}:${level}`;
+    const cached = getCached<{ lesson: unknown }>(cacheKey);
+    if (cached) return res.json(cached);
+
+    try {
+      const prompt = `Create a clear, accurate teaching lesson for a learner preparing for the career role: ${role}.
+Topic: ${topic}
+Level: ${level}
+Learner context:
+${context}
+
+Use Google Search grounding to research the topic. Prefer official documentation, reputable educational institutions and established technical references. Do not invent sources or URLs. Explain concepts in original wording and match the learner's level.
+
+Return ONLY one valid JSON object with this structure:
+{
+ "title":"Lesson title",
+ "summary":"Short overview",
+ "objectives":["objective 1","objective 2","objective 3"],
+ "slides":[
+  {"title":"Slide heading","keyPoint":"One-sentence takeaway","explanation":"Detailed but accessible explanation in 3-5 sentences, with an example where useful.","visualIdea":"A diagram or animation concept that could illustrate the idea."}
+ ],
+ "quiz":[
+  {"question":"Concept-check question","options":["A","B","C","D"],"answerIndex":0,"explanation":"Why the correct answer is right."}
+ ]
+}
+Create 5 to 7 slides and exactly 4 multiple-choice quiz questions. Each question must have exactly 4 options and a valid answerIndex from 0 to 3. Ensure factual accuracy; do not claim uncertain information is verified.`;
+
+      const response = await ai.models.generateContent({
+        model: MODEL_TEXT,
+        contents: prompt,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          systemInstruction: 'You are an expert, patient technical educator. Teach accurately, use simple explanations and practical examples, and never fabricate citations.',
+          tools: [{ googleSearch: {} }],
+        },
+      });
+
+      const raw = JSON.parse(extractJsonBlock(response.text || '{}')) as Record<string, unknown>;
+      const slides = Array.isArray(raw.slides) ? raw.slides.slice(0, 7).map((slide, index) => {
+        const item = (slide || {}) as Record<string, unknown>;
+        return {
+          title: sanitizeText(item.title, 140) || `Lesson part ${index + 1}`,
+          keyPoint: sanitizeText(item.keyPoint, 300),
+          explanation: sanitizeText(item.explanation, 1600),
+          visualIdea: sanitizeText(item.visualIdea, 500),
+        };
+      }) : [];
+      const quiz = Array.isArray(raw.quiz) ? raw.quiz.slice(0, 4).map((question) => {
+        const item = (question || {}) as Record<string, unknown>;
+        const options = Array.isArray(item.options) ? item.options.slice(0, 4).map((option) => sanitizeText(option, 300)) : [];
+        const answerIndex = Number(item.answerIndex);
+        return {
+          question: sanitizeText(item.question, 400),
+          options,
+          answerIndex: Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < options.length ? answerIndex : 0,
+          explanation: sanitizeText(item.explanation, 700),
+        };
+      }).filter(q => q.question && q.options.length === 4) : [];
+
+      if (slides.length < 3 || quiz.length < 3) {
+        return res.status(422).json({ error: 'The AI could not create a complete lesson. Please try again.' });
+      }
+
+      const groundingChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+      const sources = groundingChunks.map(chunk => ({
+        title: sanitizeText(chunk?.web?.title, 140) || 'Reference',
+        url: chunk?.web?.uri || '',
+      })).filter(source => isSafeHttpUrl(source.url)).slice(0, 8);
+
+      const payload = {
+        lesson: {
+          title: sanitizeText(raw.title, 160) || topic,
+          summary: sanitizeText(raw.summary, 900),
+          objectives: Array.isArray(raw.objectives) ? raw.objectives.slice(0, 5).map(x => sanitizeText(x, 240)).filter(Boolean) : [],
+          slides,
+          quiz,
+          sources,
+        },
+      };
+      setCached(cacheKey, payload);
+      return res.json(payload);
+    } catch (err) {
+      console.error('Classroom lesson generation failed:', getErrorMessage(err));
       return handleGeminiError(res, err);
     }
   });

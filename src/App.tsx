@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { AssistantModule } from './components/AssistantModule';
+import { ClassroomModule } from './components/ClassroomModule';
 import { DashboardModule } from './components/DashboardModule';
 import { EligibilityModule } from './components/EligibilityModule';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -636,6 +637,7 @@ function CareerPilotWorkspace() {
               pendingSearchQuery={pendingSearchQuery}
               onClearPendingSearch={() => setPendingSearchQuery(null)}
               onSetSearchResult={setActiveSearchResult}
+              onClearSearchResult={() => setActiveSearchResult(null)}
               onRecordSearch={handleRecordSearch}
               savedJobIds={savedJobIds}
               onToggleSaveJob={handleToggleSaveJob}
@@ -666,6 +668,10 @@ function CareerPilotWorkspace() {
               onToggleMilestone={handleToggleMilestone}
               onDeleteRoadmap={handleDeleteRoadmap}
             />
+          )}
+
+          {activeSection === 'classroom' && (
+            <ClassroomModule profile={profile} />
           )}
 
           {activeSection === 'assistant' && (

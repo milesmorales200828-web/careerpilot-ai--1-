@@ -29,6 +29,7 @@ interface JobSearchModuleProps {
   pendingSearchQuery?: string | null;
   onClearPendingSearch?: () => void;
   onSetSearchResult: (role: JobRoleGuidance) => void;
+  onClearSearchResult?: () => void;
   onRecordSearch: (queryTitle: string, role: JobRoleGuidance) => Promise<void>;
   savedJobIds: Set<string>;
   onToggleSaveJob: (job: JobRoleGuidance) => Promise<void>;
@@ -43,6 +44,7 @@ export function JobSearchModule({
   pendingSearchQuery,
   onClearPendingSearch,
   onSetSearchResult,
+  onClearSearchResult,
   onRecordSearch,
   savedJobIds,
   onToggleSaveJob,
@@ -84,16 +86,22 @@ export function JobSearchModule({
     setQueryInput(clean);
     setLoading(true);
     setError(null);
+    onClearSearchResult?.();
 
     try {
-      const data = await postJson<{ role?: RawRoleSpec; error?: string }>('/api/ai/job-search', {
+      const data = await postJson<{ role?: RawRoleSpec; error?: string; providersUsed?: string[]; providersFailed?: string[]; consensus?: 'four-provider' | 'multi-provider' | 'single-provider' }>('/api/ai/job-search', {
         queryTitle: clean,
         profile,
       });
       if (!data.role) {
         throw new Error(data.error || 'Failed to analyze job role.');
       }
-      const computed = computeWeightedJobMatch(profile, data.role);
+      const computed = {
+        ...computeWeightedJobMatch(profile, data.role),
+        providersUsed: data.providersUsed || [],
+        providersFailed: data.providersFailed || [],
+        providerConsensus: data.consensus || 'single-provider',
+      };
       onSetSearchResult(computed);
       await onRecordSearch(clean, computed);
     } catch (err) {
@@ -174,8 +182,26 @@ export function JobSearchModule({
         </div>
       )}
 
+      {/* Focused loading state: replaces old results while a role is being analyzed */}
+      {loading && (
+        <div className="rounded-2xl border border-violet-500/30 bg-violet-50/70 dark:bg-violet-950/20 px-6 py-10 text-center space-y-4">
+          <div className="relative mx-auto flex h-16 w-16 items-center justify-center">
+            <div className="absolute inset-0 rounded-full border-4 border-violet-200 dark:border-violet-900" />
+            <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-violet-600 border-r-violet-400 animate-spin" />
+            <Search className="h-6 w-6 text-violet-600 dark:text-violet-300" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">Analyzing {queryInput}</h3>
+            <p className="text-sm text-slate-600 dark:text-slate-400">Checking role requirements and matching skills against your profile…</p>
+          </div>
+          <div className="mx-auto h-1.5 w-48 overflow-hidden rounded-full bg-violet-100 dark:bg-violet-900/60">
+            <div className="h-full w-1/2 rounded-full bg-violet-600 animate-pulse" />
+          </div>
+        </div>
+      )}
+
       {/* Search Result */}
-      {activeSearchResult ? (
+      {!loading && activeSearchResult ? (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] p-6 space-y-6">
           <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
             <div className="space-y-1.5">
@@ -201,6 +227,16 @@ export function JobSearchModule({
               <div className="font-mono-num text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 {activeSearchResult.breakdown.formulaSummary}
               </div>
+              {activeSearchResult.providersUsed && activeSearchResult.providersUsed.length > 0 && (
+                <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1">
+                  AI verified by: {activeSearchResult.providersUsed.join(' + ')}
+                </div>
+              )}
+              {activeSearchResult.providersFailed && activeSearchResult.providersFailed.length > 0 && (
+                <div className="text-[11px] text-amber-600 dark:text-amber-400 mt-1">
+                  Unavailable: {activeSearchResult.providersFailed.join(', ')}
+                </div>
+              )}
             </div>
           </div>
 
@@ -420,7 +456,7 @@ export function JobSearchModule({
             </div>
           </div>
         </div>
-      ) : (
+      ) : !loading ? (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] p-8 text-center space-y-2">
           <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
             Search any profession above to see a full skill comparison & preparation plan
@@ -429,7 +465,7 @@ export function JobSearchModule({
             Try Data Analyst, Software Developer, Mechanical Engineer, Accountant, or Government Jobs.
           </p>
         </div>
-      )}
+      ) : null}
 
       {/* Recent Searches */}
       {recentSearches.length > 0 && (

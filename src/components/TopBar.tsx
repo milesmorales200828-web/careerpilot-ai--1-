@@ -71,7 +71,7 @@ export function TopBar({
 
         <div className="flex items-center gap-2 text-sm min-w-0">
           <span className="hidden md:inline text-slate-400 dark:text-slate-500 whitespace-nowrap">
-            CareerPilot AI
+            CareerPilot
           </span>
           <span className="hidden md:inline text-slate-300 dark:text-slate-700" aria-hidden="true">
             /
