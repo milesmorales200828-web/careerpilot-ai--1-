@@ -156,21 +156,38 @@ export function ClassroomModule({ profile }: Props) {
         <span className="text-xs text-cyan-100/70">{role}</span>
       </div>
       <div className="relative flex flex-1 flex-col items-center justify-center py-5 text-center">
-        <div className={'relative flex flex-col items-center transition-transform duration-300 ' + (speaking ? 'motion-safe:animate-bounce' : '')}>
-          <div className="mb-[-5px] h-5 w-2 rounded-t-full bg-cyan-300 shadow-[0_0_15px_rgba(103,232,249,0.8)]" />
-          <div className="relative z-10 grid h-36 w-44 place-items-center rounded-[42%] border-2 border-slate-300/70 bg-gradient-to-br from-slate-100 via-slate-300 to-slate-500 shadow-[inset_-12px_-12px_24px_rgba(15,23,42,0.35),0_18px_40px_rgba(0,0,0,0.4)]">
-            <div className="absolute inset-3 rounded-[40%] border border-white/70" />
-            <div className="relative flex w-full items-center justify-center gap-7">
-              <span className={'h-4 w-4 rounded-full bg-cyan-500 shadow-[0_0_14px_#22d3ee] ' + (speaking ? 'animate-pulse' : '')} />
-              <span className={'h-4 w-4 rounded-full bg-cyan-500 shadow-[0_0_14px_#22d3ee] ' + (speaking ? 'animate-pulse' : '')} />
-            </div>
-            <div className={'absolute bottom-7 h-2 rounded-full bg-slate-700 transition-all duration-100 ' + (speaking ? 'w-8 scale-y-150 bg-cyan-700' : 'w-5')} />
-            <span className="absolute -left-3 top-14 h-8 w-3 rounded-l-full border border-slate-300 bg-slate-500" />
-            <span className="absolute -right-3 top-14 h-8 w-3 rounded-r-full border border-slate-300 bg-slate-500" />
+        <style>{\`
+          @keyframes pilotFloat { 0%,100% { transform: translateY(0) rotateY(-4deg); } 50% { transform: translateY(-8px) rotateY(4deg); } }
+          @keyframes pilotHead { 0%,100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg) translateY(-3px); } }
+          @keyframes pilotArmL { 0%,100% { transform: rotate(12deg); } 50% { transform: rotate(-8deg); } }
+          @keyframes pilotArmR { 0%,100% { transform: rotate(-12deg); } 50% { transform: rotate(9deg); } }
+          @keyframes pilotMouth { 0%,100% { height: 5px; width: 22px; } 50% { height: 13px; width: 17px; } }
+          .pilot-float { animation: pilotFloat 4s ease-in-out infinite; transform-style: preserve-3d; }
+          .pilot-speaking .pilot-head { animation: pilotHead 1.8s ease-in-out infinite; transform-origin: center bottom; }
+          .pilot-speaking .pilot-mouth { animation: pilotMouth .34s ease-in-out infinite; }
+          .pilot-speaking .pilot-arm-left { animation: pilotArmL 2.1s ease-in-out infinite; transform-origin: top center; }
+          .pilot-speaking .pilot-arm-right { animation: pilotArmR 2.1s ease-in-out infinite; transform-origin: top center; }
+          @media (prefers-reduced-motion: reduce) { .pilot-float,.pilot-speaking .pilot-head,.pilot-speaking .pilot-mouth,.pilot-speaking .pilot-arm-left,.pilot-speaking .pilot-arm-right { animation: none !important; } }
+        \`}</style>
+        <div className={'pilot-float relative flex h-[270px] w-[280px] items-end justify-center ' + (speaking ? 'pilot-speaking' : '')} style={{ perspective: '900px' }}>
+          <div className="absolute bottom-1 h-8 w-48 rounded-[50%] bg-cyan-400/20 blur-xl" />
+          <div className="absolute bottom-3 h-5 w-44 rounded-[50%] border border-cyan-200/30 bg-slate-950/70 shadow-[0_0_28px_rgba(34,211,238,0.2)]" />
+          <div className="absolute bottom-8 h-[112px] w-[122px] rounded-[34px] border border-slate-300/80 bg-gradient-to-br from-slate-100 via-slate-400 to-slate-700 shadow-[inset_8px_8px_16px_rgba(255,255,255,0.65),inset_-12px_-12px_20px_rgba(15,23,42,0.55),0_15px_24px_rgba(0,0,0,0.35)]">
+            <div className="absolute left-1/2 top-3 h-8 w-8 -translate-x-1/2 rounded-full border border-cyan-300/80 bg-cyan-400/20 shadow-[0_0_18px_rgba(34,211,238,0.8)]" />
+            <div className="absolute bottom-4 left-1/2 h-2 w-14 -translate-x-1/2 rounded-full bg-slate-700/80" />
+            <div className="absolute bottom-2 left-1/2 h-1 w-7 -translate-x-1/2 rounded-full bg-cyan-300/80" />
           </div>
-          <div className="relative -mt-1 h-20 w-32 rounded-b-[32px] rounded-t-xl border-2 border-slate-300/70 bg-gradient-to-br from-slate-200 to-slate-500 shadow-[inset_-8px_-8px_18px_rgba(15,23,42,0.3)]">
-            <div className="absolute left-1/2 top-4 h-5 w-5 -translate-x-1/2 rounded-full border-2 border-cyan-500 bg-cyan-200 shadow-[0_0_15px_#22d3ee]" />
-            <div className="absolute bottom-3 left-1/2 h-1.5 w-12 -translate-x-1/2 rounded-full bg-slate-600/70" />
+          <div className="pilot-arm-left absolute bottom-[94px] left-[25px] h-[94px] w-[30px] rounded-full border border-slate-300/70 bg-gradient-to-r from-slate-500 via-slate-200 to-slate-600 shadow-lg"><span className="absolute -bottom-3 left-0 h-7 w-7 rounded-xl border border-slate-300 bg-gradient-to-br from-slate-100 to-slate-500" /></div>
+          <div className="pilot-arm-right absolute bottom-[94px] right-[25px] h-[94px] w-[30px] rounded-full border border-slate-300/70 bg-gradient-to-r from-slate-500 via-slate-200 to-slate-600 shadow-lg"><span className="absolute -bottom-3 right-0 h-7 w-7 rounded-xl border border-slate-300 bg-gradient-to-br from-slate-100 to-slate-500" /></div>
+          <div className="pilot-head absolute bottom-[122px] z-10 h-[116px] w-[154px] rounded-[42%] border-2 border-slate-200 bg-gradient-to-br from-white via-slate-300 to-slate-600 shadow-[inset_9px_9px_18px_rgba(255,255,255,0.9),inset_-12px_-12px_20px_rgba(15,23,42,0.5),0_18px_28px_rgba(0,0,0,0.45)]">
+            <div className="absolute -top-5 left-1/2 h-6 w-2 -translate-x-1/2 rounded-full bg-slate-300 shadow-[0_0_12px_rgba(34,211,238,0.9)]" />
+            <div className="absolute inset-x-3 top-6 h-[55px] rounded-[35%] border border-slate-500/60 bg-gradient-to-br from-slate-950 via-slate-800 to-blue-950 shadow-[inset_0_2px_10px_rgba(0,0,0,0.9)]">
+              <div className="absolute inset-x-4 top-3 flex justify-between"><span className="h-3 w-5 rounded-full bg-cyan-300 shadow-[0_0_14px_#22d3ee]" /><span className="h-3 w-5 rounded-full bg-cyan-300 shadow-[0_0_14px_#22d3ee]" /></div>
+              <div className="pilot-mouth absolute bottom-2 left-1/2 h-[5px] w-[22px] -translate-x-1/2 rounded-full bg-cyan-200 shadow-[0_0_12px_#22d3ee]" />
+            </div>
+            <div className="absolute -left-4 top-10 h-9 w-4 rounded-l-xl border border-slate-300 bg-gradient-to-r from-slate-500 to-slate-200" />
+            <div className="absolute -right-4 top-10 h-9 w-4 rounded-r-xl border border-slate-300 bg-gradient-to-l from-slate-500 to-slate-200" />
+            <div className="absolute bottom-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-cyan-400/80" />
           </div>
         </div>
         <h3 className="mt-5 text-xl font-bold tracking-tight">PILOT-01</h3>
