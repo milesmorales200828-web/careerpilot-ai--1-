@@ -670,7 +670,7 @@ ${context}`,
           industry: sanitizeText(r.industry, 80) || 'General Industry',
           description: sanitizeText(r.description, 1500) || `Role overview for ${queryTitle}.`,
           responsibilities: Array.isArray(r.responsibilities)
-            ? r.responsibilities.slice(0, 8).map((x) => sanitizeText(x, 240)) : [],
+            ? r.responsibilities.slice(0, 8).map((x) => sanitizeText(x, 500)) : [],
           requiredQualifications: Array.isArray(r.requiredQualifications)
             ? r.requiredQualifications.slice(0, 8).map((x) => sanitizeText(x, 240)) : [],
           requiredTechnicalSkills: Array.isArray(r.requiredTechnicalSkills)
@@ -723,7 +723,7 @@ ${context}`,
 
     const profile = (req.body?.profile || {}) as ProfileInput;
     const context = formatProfileContext(profile);
-    const cacheKey = `classroom:v3:${role.toLowerCase()}:${topic.toLowerCase()}:${level}`;
+    const cacheKey = `classroom:v4:${role.toLowerCase()}:${topic.toLowerCase()}:${level}`;
     const cached = getCached<{ lesson: unknown }>(cacheKey);
     if (cached) return res.json(cached);
 
@@ -764,20 +764,20 @@ Return ONLY one valid JSON object:
   {"question":"Role- and topic-specific understanding or application question","options":["A","B","C","D"],"answerIndex":0,"explanation":"Explain why the correct answer is best and why the concept matters."}
  ]
 }
-Create 5 to 7 slides, 2 or 3 practicalActivities and exactly 4 multiple-choice quiz questions. Each quiz question must have exactly 4 options and a valid answerIndex from 0 to 3. Activities must be useful for the chosen profession, not generic filler. Ensure factual accuracy.`; 
+Create 8 to 10 substantial slides, 3 practicalActivities and exactly 5 multiple-choice quiz questions. Each slide explanation must contain at least 120-180 words (not just a few sentences), with a concrete worked example or detailed scenario. Across the lesson, include at least 3 distinct profession-specific examples and a clear step-by-step workflow or method. Each activity must include a realistic brief with enough detail to work on, a meaningful sample solution, and reasoning. Do not shorten the lesson to fit a small answer; prioritize completeness and detail. Each quiz question must have exactly 4 options and a valid answerIndex from 0 to 3. Activities must be useful for the chosen profession, not generic filler. Ensure factual accuracy.`; 
 
       const response = await generateClassroomWithProviders(prompt);
 
       const raw = JSON.parse(extractJsonBlock(response.text || '{}')) as Record<string, unknown>;
-      const slides = Array.isArray(raw.slides) ? raw.slides.slice(0, 7).map((slide, index) => {
+      const slides = Array.isArray(raw.slides) ? raw.slides.slice(0, 10).map((slide, index) => {
         const item = (slide || {}) as Record<string, unknown>;
         return {
           title: sanitizeText(item.title, 140) || `Lesson part ${index + 1}`,
           keyPoint: sanitizeText(item.keyPoint, 300),
-          explanation: sanitizeText(item.explanation, 5000),
+          explanation: sanitizeText(item.explanation, 10000),
           codeExample: sanitizeText(item.codeExample, 3000),
           codeLanguage: sanitizeText(item.codeLanguage, 40),
-          codeExplanation: sanitizeText(item.codeExplanation, 1800),
+          codeExplanation: sanitizeText(item.codeExplanation, 3500),
         };
       }) : [];
       const quiz = Array.isArray(raw.quiz) ? raw.quiz.slice(0, 4).map((question) => {
@@ -788,22 +788,22 @@ Create 5 to 7 slides, 2 or 3 practicalActivities and exactly 4 multiple-choice q
           question: sanitizeText(item.question, 400),
           options,
           answerIndex: Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < options.length ? answerIndex : 0,
-          explanation: sanitizeText(item.explanation, 700),
+          explanation: sanitizeText(item.explanation, 1500),
         };
       }).filter(q => q.question && q.options.length === 4) : [];
 
-      if (slides.length < 3 || quiz.length < 3) {
-        return res.status(422).json({ error: 'The AI could not create a complete lesson. Please try again.' });
+      if (slides.length < 7 || quiz.length < 5 || slides.reduce((total, slide) => total + slide.explanation.length, 0) / Math.max(slides.length, 1) < 450) {
+        return res.status(422).json({ error: 'The AI response was too short or incomplete for a full lesson. Please generate it again, or try another configured AI provider.' });
       }
 
       const practicalActivities = Array.isArray(raw.practicalActivities) ? raw.practicalActivities.slice(0, 3).map((activity) => {
         const item = (activity || {}) as Record<string, unknown>;
         return {
           title: sanitizeText(item.title, 160),
-          task: sanitizeText(item.task, 1800),
-          starterMaterial: sanitizeText(item.starterMaterial, 3000),
-          sampleSolution: sanitizeText(item.sampleSolution, 4000),
-          explanation: sanitizeText(item.explanation, 2500),
+          task: sanitizeText(item.task, 3500),
+          starterMaterial: sanitizeText(item.starterMaterial, 5000),
+          sampleSolution: sanitizeText(item.sampleSolution, 7000),
+          explanation: sanitizeText(item.explanation, 5000),
         };
       }).filter(activity => activity.title && activity.task && activity.sampleSolution) : [];
 
@@ -813,7 +813,7 @@ Create 5 to 7 slides, 2 or 3 practicalActivities and exactly 4 multiple-choice q
         generatedBy: response.provider,
         lesson: {
           title: sanitizeText(raw.title, 160) || topic,
-          summary: sanitizeText(raw.summary, 900),
+          summary: sanitizeText(raw.summary, 1800),
           objectives: Array.isArray(raw.objectives) ? raw.objectives.slice(0, 5).map(x => sanitizeText(x, 240)).filter(Boolean) : [],
           slides,
           practicalActivities,
