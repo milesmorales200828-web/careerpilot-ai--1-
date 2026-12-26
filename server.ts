@@ -727,118 +727,8 @@ Return a cautious preliminary assessment only. Do not invent statutory, employer
     if (cached) return res.json(cached);
 
     try {
-<<<<<<< HEAD
-      const response = await generateWithRetry(ai, {
-        contents: `Provide a thorough career role analysis for the target job title: "${queryTitle}".
-
-Compare standard industry expectations against this user's profile:
-${context}
-
-Include:
-- Core responsibilities
-- Required qualifications
-- Regional or government exam requirements where relevant
-- Required technical and soft skills
-- Personalized eligibility explanation
-- Priority learning plan
-- Concrete preparation steps\n- 3 to 6 concise candidate verification questions tailored to this role. Ask only for facts that could affect eligibility, such as qualification, specialization, graduation year, age, work experience, licence, certification, portfolio or exam status when genuinely relevant. Do not ask for name, email, city or unrelated personal data. Do not assume the candidate has experience. Phrase questions neutrally and allow answers such as 'No experience yet' or 'Not applicable'.`,
-        config: {
-          thinkingConfig: {
-            thinkingLevel: ThinkingLevel.LOW,
-          },
-          systemInstruction:
-            'You are a career diagnostics specialist. Provide accurate structured role guidance for any profession. Never fabricate live job postings or guaranteed salary claims.',
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              id: { type: Type.STRING },
-              jobTitle: { type: Type.STRING },
-              industry: { type: Type.STRING },
-              description: { type: Type.STRING },
-              responsibilities: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              requiredQualifications: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              requiredTechnicalSkills: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              requiredSoftSkills: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              experienceRequirement: { type: Type.STRING },
-              verificationQuestions: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              eligibilityExplanation: { type: Type.STRING },
-              recommendedNextSteps: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-              priorityLearningPlan: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    skill: { type: Type.STRING },
-                    priority: { type: Type.STRING },
-                    whyItMatters: { type: Type.STRING },
-                  },
-                  required: [
-                    'skill',
-                    'priority',
-                    'whyItMatters',
-                  ],
-                },
-              },
-              preparationPlan: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-              },
-            },
-            required: [
-              'id',
-              'jobTitle',
-              'industry',
-              'description',
-              'responsibilities',
-              'requiredQualifications',
-              'requiredTechnicalSkills',
-              'requiredSoftSkills',
-              'experienceRequirement',
-              'verificationQuestions',
-              'eligibilityExplanation',
-              'recommendedNextSteps',
-              'priorityLearningPlan',
-              'preparationPlan',
-            ],
-          },
-        },
-      });
-
-      let r: Record<string, unknown>;
-
-      try {
-        r = JSON.parse(
-          extractJsonBlock(response.text || '{}'),
-        ) as Record<string, unknown>;
-      } catch {
-        return res.status(422).json({
-          error:
-            'Could not parse structured job analysis. Please try again.',
-        });
-      }
-=======
       const analysis = await analyzeJobWithProviders(queryTitle, context);
       const r = analysis.role;
->>>>>>> 602ddaf3183d1912ea9907b40bfdb0b099d6611d
 
       const payload = {
         role: {
@@ -853,58 +743,11 @@ Include:
           requiredTechnicalSkills: Array.isArray(r.requiredTechnicalSkills)
             ? r.requiredTechnicalSkills.slice(0, 14).map((x) => sanitizeText(x, 80)) : [],
           requiredSoftSkills: Array.isArray(r.requiredSoftSkills)
-<<<<<<< HEAD
-            ? r.requiredSoftSkills
-                .slice(0, 8)
-                .map((x) => sanitizeText(x, 80))
-            : [],
-          experienceRequirement: sanitizeText(
-            r.experienceRequirement,
-            220,
-          ),
-          verificationQuestions: Array.isArray(r.verificationQuestions)
-            ? r.verificationQuestions
-                .slice(0, 6)
-                .map((x) => sanitizeText(x, 220))
-                .filter(Boolean)
-            : [],
-          eligibilityExplanation: sanitizeText(
-            r.eligibilityExplanation,
-            1200,
-          ),
-          recommendedNextSteps: Array.isArray(
-            r.recommendedNextSteps,
-          )
-            ? r.recommendedNextSteps
-                .slice(0, 8)
-                .map((x) => sanitizeText(x, 260))
-            : [],
-          priorityLearningPlan: Array.isArray(
-            r.priorityLearningPlan,
-          )
-            ? r.priorityLearningPlan
-                .slice(0, 8)
-                .map((item) => {
-                  const entry = item as Record<string, unknown>;
-
-                  return {
-                    skill: sanitizeText(entry?.skill, 80),
-                    priority:
-                      entry?.priority === 'High' ||
-                      entry?.priority === 'Medium' ||
-                      entry?.priority === 'Foundation'
-                        ? entry.priority
-                        : 'High',
-                    whyItMatters: sanitizeText(
-                      entry?.whyItMatters,
-                      400,
-                    ),
-                  };
-                })
-            : [],
-=======
             ? r.requiredSoftSkills.slice(0, 8).map((x) => sanitizeText(x, 80)) : [],
           experienceRequirement: sanitizeText(r.experienceRequirement, 220) || 'Varies by employer; entry-level roles may be available.',
+          verificationQuestions: Array.isArray(r.verificationQuestions)
+            ? r.verificationQuestions.slice(0, 6).map((x) => sanitizeText(x, 220)).filter(Boolean)
+            : [],
           eligibilityExplanation: sanitizeText(r.eligibilityExplanation, 1200),
           recommendedNextSteps: Array.isArray(r.recommendedNextSteps)
             ? r.recommendedNextSteps.slice(0, 8).map((x) => sanitizeText(x, 260)) : [],
@@ -918,7 +761,6 @@ Include:
                   whyItMatters: sanitizeText(entry?.whyItMatters, 400),
                 };
               }) : [],
->>>>>>> 602ddaf3183d1912ea9907b40bfdb0b099d6611d
           preparationPlan: Array.isArray(r.preparationPlan)
             ? r.preparationPlan.slice(0, 8).map((x) => sanitizeText(x, 300)) : [],
           sourceType: 'ai-guidance',
