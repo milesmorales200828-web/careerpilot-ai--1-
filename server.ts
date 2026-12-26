@@ -723,18 +723,26 @@ ${context}`,
 
     const profile = (req.body?.profile || {}) as ProfileInput;
     const context = formatProfileContext(profile);
-    const cacheKey = `classroom:v1:${role.toLowerCase()}:${topic.toLowerCase()}:${level}`;
+    const cacheKey = `classroom:v2:${role.toLowerCase()}:${topic.toLowerCase()}:${level}`;
     const cached = getCached<{ lesson: unknown }>(cacheKey);
     if (cached) return res.json(cached);
 
     try {
-      const prompt = `Create a clear, accurate teaching lesson for a learner preparing for the career role: ${role}.
+      const prompt = `Create a highly detailed, accurate teaching lesson for a learner preparing for the career role: ${role}.
 Topic: ${topic}
 Level: ${level}
 Learner context:
 ${context}
 
-Use reliable established knowledge to explain the topic. Prefer well-known standards and official documentation when relevant. Do not invent citations or URLs. Explain concepts in original wording and match the learner's level. This lesson is generated from the configured AI provider; do not claim live web research was performed.
+TEACHING REQUIREMENTS:
+- Teach step by step, from the foundations to practical use. Do not give shallow summaries or vague statements.
+- Explain every important term in simple language, why it matters, how it works, and when it is used.
+- Use practical, realistic examples throughout. For programming, include actual code examples in the relevant language for the topic (for example JavaScript, Python, SQL, HTML/CSS, or another suitable language).
+- For every code example, explain the code line by line, describe important syntax, show the expected output, and explain common mistakes where useful. Code must be valid and runnable in the stated language; never invent output.
+- Include at least 2 coding practice questions when the topic is programming or code-related. Questions should require the learner to write, trace, debug, or improve code. Include a small starter snippet when useful, a clear task, a worked solution, and an explanation. For non-coding topics, use practical scenario questions instead.
+- Match the complexity to the selected learning level. Do not overwhelm beginners with unexplained advanced syntax.
+- Keep each slide focused on one teachable concept. Make explanations detailed enough to genuinely teach, not just repeat the key point.
+- Use reliable established knowledge. Do not invent citations or URLs. This lesson is generated from the configured AI provider; do not claim live web research was performed.
 
 Return ONLY one valid JSON object with this structure:
 {
@@ -742,13 +750,16 @@ Return ONLY one valid JSON object with this structure:
  "summary":"Short overview",
  "objectives":["objective 1","objective 2","objective 3"],
  "slides":[
-  {"title":"Slide heading","keyPoint":"One-sentence takeaway","explanation":"Detailed but accessible explanation in 3-5 sentences, with an example where useful.","visualIdea":"A diagram or animation concept that could illustrate the idea."}
+  {"title":"Slide heading","keyPoint":"One-sentence takeaway","explanation":"Detailed step-by-step explanation, typically 2-4 substantial paragraphs, with practical examples and common mistakes where useful.","codeExample":"Optional complete code snippet; use an empty string when not relevant.","codeLanguage":"Optional language name, such as JavaScript or Python.","codeExplanation":"Explain the code line by line and include expected output; empty when not relevant."}
+ ],
+ "codingQuestions":[
+  {"question":"A practical coding task or debugging question.","starterCode":"Optional starter code.","solutionCode":"A complete correct solution.","explanation":"Explain the solution step by step and state expected output where relevant."}
  ],
  "quiz":[
   {"question":"Concept-check question","options":["A","B","C","D"],"answerIndex":0,"explanation":"Why the correct answer is right."}
  ]
 }
-Create 5 to 7 slides and exactly 4 multiple-choice quiz questions. Each question must have exactly 4 options and a valid answerIndex from 0 to 3. Ensure factual accuracy; do not claim uncertain information is verified.`;
+Create 5 to 7 slides and exactly 4 multiple-choice quiz questions. For coding-related topics, create 2 or 3 codingQuestions. For non-coding topics, return an empty codingQuestions array. Each quiz question must have exactly 4 options and a valid answerIndex from 0 to 3. Ensure factual accuracy; do not claim uncertain information is verified.`; 
 
       const response = await generateClassroomWithProviders(prompt);
 
@@ -758,8 +769,10 @@ Create 5 to 7 slides and exactly 4 multiple-choice quiz questions. Each question
         return {
           title: sanitizeText(item.title, 140) || `Lesson part ${index + 1}`,
           keyPoint: sanitizeText(item.keyPoint, 300),
-          explanation: sanitizeText(item.explanation, 1600),
-          visualIdea: sanitizeText(item.visualIdea, 500),
+          explanation: sanitizeText(item.explanation, 5000),
+          codeExample: sanitizeText(item.codeExample, 3000),
+          codeLanguage: sanitizeText(item.codeLanguage, 40),
+          codeExplanation: sanitizeText(item.codeExplanation, 1800),
         };
       }) : [];
       const quiz = Array.isArray(raw.quiz) ? raw.quiz.slice(0, 4).map((question) => {
@@ -778,6 +791,16 @@ Create 5 to 7 slides and exactly 4 multiple-choice quiz questions. Each question
         return res.status(422).json({ error: 'The AI could not create a complete lesson. Please try again.' });
       }
 
+      const codingQuestions = Array.isArray(raw.codingQuestions) ? raw.codingQuestions.slice(0, 3).map((question) => {
+        const item = (question || {}) as Record<string, unknown>;
+        return {
+          question: sanitizeText(item.question, 900),
+          starterCode: sanitizeText(item.starterCode, 2500),
+          solutionCode: sanitizeText(item.solutionCode, 3500),
+          explanation: sanitizeText(item.explanation, 1800),
+        };
+      }).filter(q => q.question && q.solutionCode) : [];
+
       const sources: { title: string; url: string }[] = [];
 
       const payload = {
@@ -787,6 +810,7 @@ Create 5 to 7 slides and exactly 4 multiple-choice quiz questions. Each question
           summary: sanitizeText(raw.summary, 900),
           objectives: Array.isArray(raw.objectives) ? raw.objectives.slice(0, 5).map(x => sanitizeText(x, 240)).filter(Boolean) : [],
           slides,
+          codingQuestions,
           quiz,
           sources,
         },
