@@ -27,7 +27,7 @@ export function ClassroomModule({ profile }: Props) {
   const [speaking, setSpeaking] = useState(false);
   const [autoPlay, setAutoPlay] = useState(false);
   const [progressId, setProgressId] = useState('');
-  const [showActivitySolutions, setShowCodingSolutions] = useState<Record<number, boolean>>({});
+  const [showActivitySolutions, setShowActivitySolutions] = useState<Record<number, boolean>>({});
 
   const currentSlide = lesson?.slides[slideIndex];
   const score = useMemo(() => lesson?.quiz.reduce((n, q, i) => n + (answers[i] === q.answerIndex ? 1 : 0), 0) ?? 0, [lesson, answers]);
@@ -68,7 +68,7 @@ export function ClassroomModule({ profile }: Props) {
       setSlideIndex(0);
       setAnswers({});
       setSubmitted(false);
-      setShowCodingSolutions({});
+      setShowActivitySolutions({});
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create this lesson right now.');
     } finally {
@@ -164,8 +164,8 @@ export function ClassroomModule({ profile }: Props) {
           <div className="mt-4 space-y-5">{lesson.practicalActivities.map((q, i) => <article key={i} className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
             <h4 className="font-semibold text-slate-900 dark:text-white">{i + 1}. {q.task}</h4>
             {q.starterMaterial && <div className="whitespace-pre-wrap rounded-lg bg-slate-50 p-4 text-sm leading-6 text-slate-700 dark:bg-slate-900 dark:text-slate-300">{q.starterMaterial}</div>}
-            <button type="button" onClick={() => setShowCodingSolutions(v => ({...v, [i]: !v[i]}))} className="rounded-lg border border-violet-300 px-3 py-2 text-sm font-medium text-violet-700 dark:border-violet-800 dark:text-violet-200">{showCodingSolutions[i] ? 'Hide solution' : 'Show sample solution'}</button>
-            {showCodingSolutions[i] && <div className="space-y-3"><div className="whitespace-pre-wrap rounded-lg bg-slate-50 p-4 text-sm leading-7 text-slate-700 dark:bg-slate-900 dark:text-slate-300">{q.sampleSolution}</div><p className="text-sm leading-7 text-slate-700 dark:text-slate-300">{q.explanation}</p></div>}
+            <button type="button" onClick={() => setShowActivitySolutions(v => ({...v, [i]: !v[i]}))} className="rounded-lg border border-violet-300 px-3 py-2 text-sm font-medium text-violet-700 dark:border-violet-800 dark:text-violet-200">{showActivitySolutions[i] ? 'Hide solution' : 'Show sample solution'}</button>
+            {showActivitySolutions[i] && <div className="space-y-3"><div className="whitespace-pre-wrap rounded-lg bg-slate-50 p-4 text-sm leading-7 text-slate-700 dark:bg-slate-900 dark:text-slate-300">{q.sampleSolution}</div><p className="text-sm leading-7 text-slate-700 dark:text-slate-300">{q.explanation}</p></div>}
           </article>)}</div>
         </div>}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1326]"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-lg font-semibold text-slate-900 dark:text-white">Knowledge check</h3><p className="text-sm text-slate-500">Answer these questions to review the lesson.</p></div><span className="text-xs text-slate-500">{lesson.quiz.length} questions</span></div><div className="mt-4 space-y-5">{lesson.quiz.map((q,i) => <fieldset key={i} className="space-y-2"><legend className="text-sm font-semibold text-slate-800 dark:text-slate-200">{i+1}. {q.question}</legend>{q.options.map((option,j) => <label key={j} className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700"><input type="radio" name={`question-${i}`} checked={answers[i]===j} disabled={submitted} onChange={() => setAnswers(a => ({...a,[i]:j}))} />{option}</label>)}{submitted && <p className={`text-sm ${answers[i]===q.answerIndex ? 'text-emerald-600' : 'text-amber-600'}`}>{answers[i]===q.answerIndex ? 'Correct. ' : 'Review: '}{q.explanation}</p>}</fieldset>)}</div>{!submitted ? <button type="button" disabled={Object.keys(answers).length!==lesson.quiz.length} onClick={() => setSubmitted(true)} className="mt-5 rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">Check my answers</button> : <div className="mt-5 flex items-center justify-between rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200"><span>Your score: {score} / {lesson.quiz.length}</span><button type="button" onClick={() => {setAnswers({});setSubmitted(false);}} className="inline-flex items-center gap-2"><RotateCcw className="h-4 w-4" />Try again</button></div>}</div>
