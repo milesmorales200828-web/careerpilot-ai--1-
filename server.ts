@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { analyzeJobWithProviders } from './server/multiProviderJobAnalysis.js';
+import { generateClassroomWithProviders } from './server/multiProviderClassroom.js';
 import {
   GoogleGenAI,
   ThinkingLevel,
@@ -710,11 +711,6 @@ ${context}`,
 
   // MODULE 5: AI Classroom lesson generation
   app.post('/api/ai/classroom/lesson', async (req, res) => {
-    const ai = getGeminiClient();
-    if (!ai) {
-      return res.status(500).json({ error: 'GEMINI_API_KEY is not configured.' });
-    }
-
     const role = sanitizeText(req.body?.role, 120);
     const topic = sanitizeText(req.body?.topic, 160);
     const level = ['Beginner', 'Intermediate', 'Advanced'].includes(req.body?.level)
@@ -738,7 +734,7 @@ Level: ${level}
 Learner context:
 ${context}
 
-Use Google Search grounding to research the topic. Prefer official documentation, reputable educational institutions and established technical references. Do not invent sources or URLs. Explain concepts in original wording and match the learner's level.
+Use reliable established knowledge to explain the topic. Prefer well-known standards and official documentation when relevant. Do not invent citations or URLs. Explain concepts in original wording and match the learner's level. This lesson is generated from the configured AI provider; do not claim live web research was performed.
 
 Return ONLY one valid JSON object with this structure:
 {
@@ -754,15 +750,7 @@ Return ONLY one valid JSON object with this structure:
 }
 Create 5 to 7 slides and exactly 4 multiple-choice quiz questions. Each question must have exactly 4 options and a valid answerIndex from 0 to 3. Ensure factual accuracy; do not claim uncertain information is verified.`;
 
-      const response = await ai.models.generateContent({
-        model: MODEL_TEXT,
-        contents: prompt,
-        config: {
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          systemInstruction: 'You are an expert, patient technical educator. Teach accurately, use simple explanations and practical examples, and never fabricate citations.',
-          tools: [{ googleSearch: {} }],
-        },
-      });
+      const response = await generateClassroomWithProviders(prompt);
 
       const raw = JSON.parse(extractJsonBlock(response.text || '{}')) as Record<string, unknown>;
       const slides = Array.isArray(raw.slides) ? raw.slides.slice(0, 7).map((slide, index) => {
@@ -790,13 +778,10 @@ Create 5 to 7 slides and exactly 4 multiple-choice quiz questions. Each question
         return res.status(422).json({ error: 'The AI could not create a complete lesson. Please try again.' });
       }
 
-      const groundingChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-      const sources = groundingChunks.map(chunk => ({
-        title: sanitizeText(chunk?.web?.title, 140) || 'Reference',
-        url: chunk?.web?.uri || '',
-      })).filter(source => isSafeHttpUrl(source.url)).slice(0, 8);
+      const sources: { title: string; url: string }[] = [];
 
       const payload = {
+        generatedBy: response.provider,
         lesson: {
           title: sanitizeText(raw.title, 160) || topic,
           summary: sanitizeText(raw.summary, 900),
