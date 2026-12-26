@@ -97,6 +97,16 @@ function sanitizeText(val: unknown, maxLen = 1000): string {
     .slice(0, maxLen);
 }
 
+function sanitizeMultilineText(val: unknown, maxLen = 5000): string {
+  if (typeof val !== 'string') return '';
+
+  return val
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/\r\n?/g, '\n')
+    .trim()
+    .slice(0, maxLen);
+}
+
 function isSafeHttpUrl(urlStr: unknown): urlStr is string {
   if (typeof urlStr !== 'string') return false;
 
@@ -775,7 +785,7 @@ Create 8 to 10 substantial slides, 3 practicalActivities and exactly 4 multiple-
           title: sanitizeText(item.title, 140) || `Lesson part ${index + 1}`,
           keyPoint: sanitizeText(item.keyPoint, 300),
           explanation: sanitizeText(item.explanation, 10000),
-          codeExample: sanitizeText(item.codeExample, 3000),
+          codeExample: sanitizeMultilineText(item.codeExample, 3000),
           codeLanguage: sanitizeText(item.codeLanguage, 40),
           codeExplanation: sanitizeText(item.codeExplanation, 3500),
         };
@@ -801,8 +811,8 @@ Create 8 to 10 substantial slides, 3 practicalActivities and exactly 4 multiple-
         return {
           title: sanitizeText(item.title, 160),
           task: sanitizeText(item.task, 3500),
-          starterMaterial: sanitizeText(item.starterMaterial, 5000),
-          sampleSolution: sanitizeText(item.sampleSolution, 7000),
+          starterMaterial: sanitizeMultilineText(item.starterMaterial, 5000),
+          sampleSolution: sanitizeMultilineText(item.sampleSolution, 7000),
           explanation: sanitizeText(item.explanation, 5000),
         };
       }).filter(activity => activity.title && activity.task && activity.sampleSolution) : [];
