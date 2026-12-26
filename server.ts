@@ -782,7 +782,7 @@ Make the picture directly teach the stated concept. Use a clear, accurate, well-
     if (hfToken) {
       try {
         const model = process.env.HF_CLASSROOM_IMAGE_MODEL || 'black-forest-labs/FLUX.1-schnell';
-        const response = await fetch(`https://router.huggingface.co/hf-inference/models/${encodeURIComponent(model)}`, {
+        const response = await fetch(`https://router.huggingface.co/hf-inference/models/${model.split('/').map(encodeURIComponent).join('/')}`, {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${hfToken}`,
