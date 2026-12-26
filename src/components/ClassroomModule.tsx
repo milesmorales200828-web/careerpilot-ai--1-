@@ -92,7 +92,7 @@ export function ClassroomModule({ profile }: Props) {
     utterance.onend = () => {
       if (continueAfter && index < (lesson?.slides.length ?? 0) - 1) {
         const nextIndex = index + 1; setSlideIndex(nextIndex);
-        window.setTimeout(() => speakSlideAt(nextIndex, true), 250);
+        speakSlideAt(nextIndex, true);
       } else { setSpeaking(false); setAutoPlay(false); setCaption(''); }
     };
     utterance.onerror = () => { setSpeaking(false); setAutoPlay(false); setCaption(''); };
