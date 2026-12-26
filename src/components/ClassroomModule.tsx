@@ -24,7 +24,6 @@ export function ClassroomModule({ profile }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [speaking, setSpeaking] = useState(false);
-  const [caption, setCaption] = useState('');
   const [autoPlay, setAutoPlay] = useState(false);
   const [progressId, setProgressId] = useState('');
 
@@ -46,7 +45,6 @@ export function ClassroomModule({ profile }: Props) {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     setSpeaking(false);
     setAutoPlay(false);
-    setCaption('');
   };
 
   const generateLesson = async (event: React.FormEvent) => {
@@ -84,18 +82,13 @@ export function ClassroomModule({ profile }: Props) {
     const narrationText = slide.title + '. ' + slide.keyPoint + '. ' + slide.explanation;
     const utterance = new SpeechSynthesisUtterance(narrationText);
     utterance.rate = 0.94;
-    utterance.onboundary = event => {
-      const from = Math.max(0, event.charIndex - 55);
-      const to = Math.min(narrationText.length, event.charIndex + Math.max(event.charLength || 1, 85));
-      setCaption(narrationText.slice(from, to).trim());
-    };
     utterance.onend = () => {
       if (continueAfter && index < (lesson?.slides.length ?? 0) - 1) {
         const nextIndex = index + 1; setSlideIndex(nextIndex);
         speakSlideAt(nextIndex, true);
-      } else { setSpeaking(false); setAutoPlay(false); setCaption(''); }
+      } else { setSpeaking(false); setAutoPlay(false);  }
     };
-    utterance.onerror = () => { setSpeaking(false); setAutoPlay(false); setCaption(''); };
+    utterance.onerror = () => { setSpeaking(false); setAutoPlay(false);  };
     window.speechSynthesis.cancel(); window.speechSynthesis.speak(utterance); setSpeaking(true);
   };
 
@@ -154,7 +147,6 @@ export function ClassroomModule({ profile }: Props) {
             <p className="mt-4 text-sm leading-7 text-slate-700 dark:text-slate-300">{currentSlide.explanation}</p>
             <div className="mt-4 flex items-center gap-2 text-xs text-slate-500"><span className={'h-2 w-2 rounded-full ' + (speaking ? 'animate-pulse bg-emerald-400' : 'bg-violet-300')} />{speaking ? 'Narration in progress' : 'Ready for narration'}</div>
           </div>
-          {caption && <div className="border-t border-violet-200 bg-violet-50 px-5 py-3 text-sm text-violet-950 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-100" aria-live="polite"><span className="mr-2 text-xs font-semibold uppercase tracking-wider">Live captions</span>{caption}</div>}
           <div className="flex flex-wrap items-center justify-between gap-3 p-4"><button type="button" onClick={() => { stopSpeech(); setSlideIndex(i => Math.max(0,i-1)); }} disabled={slideIndex===0} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-40 dark:border-slate-700"><ChevronLeft className="h-4 w-4" />Previous</button><button type="button" onClick={speakLesson} className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white"><Volume2 className="h-4 w-4" />{speaking ? 'Stop narration' : 'Read this slide'}</button><button type="button" onClick={toggleAutoPlay} className="inline-flex items-center gap-2 rounded-lg border border-violet-300 px-3 py-2 text-sm font-medium text-violet-700 dark:border-violet-800 dark:text-violet-200">{autoPlay ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}{autoPlay ? 'Stop lesson' : 'Play all slides'}</button><button type="button" onClick={() => { stopSpeech(); setSlideIndex(i => Math.min(lesson.slides.length-1,i+1)); }} disabled={slideIndex===lesson.slides.length-1} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-40 dark:border-slate-700 dark:text-slate-300">Next<ChevronRight className="h-4 w-4" /></button></div>
         </div>
         {lesson.sources.length > 0 && <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0D1326]"><h3 className="font-semibold text-slate-900 dark:text-white">Research sources</h3><ul className="mt-2 space-y-2">{lesson.sources.map((s,i) => <li key={i}><a href={s.url} target="_blank" rel="noreferrer" className="text-sm text-violet-600 underline dark:text-violet-300">{s.title}</a></li>)}</ul></div>}
