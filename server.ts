@@ -709,6 +709,71 @@ ${context}`,
     }
   });
 
+  // Generate one topic-matched classroom illustration on demand.
+  app.post('/api/ai/classroom/visual', async (req, res) => {
+    const role = sanitizeText(req.body?.role, 120);
+    const topic = sanitizeText(req.body?.topic, 160);
+    const title = sanitizeText(req.body?.title, 160);
+    const keyPoint = sanitizeText(req.body?.keyPoint, 350);
+    const explanation = sanitizeText(req.body?.explanation, 900);
+    const visualIdea = sanitizeText(req.body?.visualIdea, 500);
+    const level = sanitizeText(req.body?.level, 30) || 'Beginner';
+
+    if (!role || !topic || !title) {
+      return res.status(400).json({ error: 'Missing lesson details for image generation.' });
+    }
+    const apiKey = process.env.OPENAI_API_KEY?.trim();
+    if (!apiKey) {
+      return res.status(503).json({ error: 'Add OPENAI_API_KEY to your server .env file to generate classroom pictures.' });
+    }
+
+    const cacheKey = `classroom-visual:v1:${role}:${topic}:${level}:${title}:${visualIdea}`.toLowerCase();
+    const cached = getCached<{ imageDataUrl: string }>(cacheKey);
+    if (cached) return res.json(cached);
+
+    try {
+      const prompt = `Create one polished educational illustration for a digital classroom slide.
+Career role: ${role}
+Course topic: ${topic}
+Learner level: ${level}
+Slide title: ${title}
+Core point: ${keyPoint}
+Explanation context: ${explanation}
+Visual brief: ${visualIdea}
+
+Make the picture directly teach the stated concept. Use a clear, accurate, well-organized diagram or realistic educational scene appropriate to the subject. Use readable labels only when essential, correct spelling, uncluttered composition, high contrast, and a professional modern textbook infographic style. Do not include a robot, presenter, watermark, logo, decorative title card, or unrelated objects. Avoid tiny text; communicate visually.`;
+      const response = await fetch('https://api.openai.com/v1/images/generations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({
+          model: process.env.OPENAI_CLASSROOM_IMAGE_MODEL || 'gpt-image-1-mini',
+          prompt,
+          size: '1024x1024',
+          quality: 'low',
+          output_format: 'webp',
+        }),
+        signal: AbortSignal.timeout(90000),
+      });
+      const body = await response.json() as { data?: Array<{ b64_json?: string }>; error?: { message?: string } };
+      if (!response.ok) {
+        console.error('Classroom image generation failed:', response.status, body.error?.message || 'OpenAI image request failed');
+        return res.status(response.status === 429 ? 429 : 502).json({
+          error: response.status === 429
+            ? 'The image-generation limit or billing allowance has been reached. Check your OpenAI API usage and billing.'
+            : 'OpenAI could not generate this classroom picture. Check image-model access and API billing.',
+        });
+      }
+      const imageBase64 = body.data?.[0]?.b64_json;
+      if (!imageBase64) return res.status(502).json({ error: 'The image service returned no picture. Please try this slide again.' });
+      const payload = { imageDataUrl: `data:image/webp;base64,${imageBase64}` };
+      setCached(cacheKey, payload);
+      return res.json(payload);
+    } catch (err) {
+      console.error('Classroom visual request failed:', getErrorMessage(err));
+      return res.status(502).json({ error: 'Could not create the classroom picture. Please try again.' });
+    }
+  });
+
   // MODULE 5: AI Classroom lesson generation
   app.post('/api/ai/classroom/lesson', async (req, res) => {
     const role = sanitizeText(req.body?.role, 120);
