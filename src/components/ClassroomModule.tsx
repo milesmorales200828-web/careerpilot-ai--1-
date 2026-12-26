@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, CheckCircle2, ChevronLeft, ChevronRight, GraduationCap, Loader2, Pause, Play, RotateCcw, Sparkles, Volume2 } from 'lucide-react';
 import { postJson } from '../lib/api';
+import { auth } from '../lib/firebase';
+import { saveClassroomProgress } from '../lib/firestoreService';
 import type { UserProfile } from '../types/career';
 
 type LessonSlide = { title: string; keyPoint: string; explanation: string; visualIdea: string };
@@ -24,13 +26,26 @@ export function ClassroomModule({ profile }: Props) {
   const [error, setError] = useState('');
   const [speaking, setSpeaking] = useState(false);
   const [caption, setCaption] = useState('');
+  const [autoPlay, setAutoPlay] = useState(false);
+  const [progressId, setProgressId] = useState('');
 
   const currentSlide = lesson?.slides[slideIndex];
   const score = useMemo(() => lesson?.quiz.reduce((n, q, i) => n + (answers[i] === q.answerIndex ? 1 : 0), 0) ?? 0, [lesson, answers]);
 
+  useEffect(() => {
+    const userId = auth.currentUser?.uid;
+    if (!lesson || !progressId || !userId) return;
+    void saveClassroomProgress(userId, {
+      id: progressId, userId, role, topic, lessonTitle: lesson.title,
+      currentSlide: slideIndex, totalSlides: lesson.slides.length,
+      completed: submitted, quizScore: submitted ? score : 0, quizTotal: lesson.quiz.length,
+    }).catch(() => setError('Your lesson is available, but progress could not be synced. Check sign-in and Firestore rules.'));
+  }, [lesson, progressId, role, topic, slideIndex, submitted, score]);
+
   const stopSpeech = () => {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     setSpeaking(false);
+    setAutoPlay(false);
     setCaption('');
   };
 
@@ -48,6 +63,7 @@ export function ClassroomModule({ profile }: Props) {
       const result = await postJson<{ lesson: Lesson; error?: string }>('/api/ai/classroom/lesson', {
         role: role.trim(), topic: topic.trim(), level, profile,
       });
+      setProgressId('classroom-' + Date.now());
       setLesson(result.lesson);
       setSlideIndex(0);
       setAnswers({});
@@ -59,25 +75,39 @@ export function ClassroomModule({ profile }: Props) {
     }
   };
 
-  const speakLesson = () => {
-    if (!currentSlide || !('speechSynthesis' in window)) {
-      setError('Speech narration is not supported in this browser.');
-      return;
+  const speakSlideAt = (index: number, continueAfter: boolean) => {
+    const slide = lesson?.slides[index];
+    if (!slide || !('speechSynthesis' in window)) {
+      setAutoPlay(false); setSpeaking(false);
+      setError('Speech narration is not supported in this browser.'); return;
     }
-    if (speaking) { stopSpeech(); return; }
-    const narrationText = `${currentSlide.title}. ${currentSlide.keyPoint}. ${currentSlide.explanation}`;
+    const narrationText = slide.title + '. ' + slide.keyPoint + '. ' + slide.explanation;
     const utterance = new SpeechSynthesisUtterance(narrationText);
     utterance.rate = 0.94;
     utterance.onboundary = event => {
-      const start = Math.max(0, event.charIndex - 55);
-      const end = Math.min(narrationText.length, event.charIndex + Math.max(event.charLength || 1, 85));
-      setCaption(narrationText.slice(start, end).trim());
+      const from = Math.max(0, event.charIndex - 55);
+      const to = Math.min(narrationText.length, event.charIndex + Math.max(event.charLength || 1, 85));
+      setCaption(narrationText.slice(from, to).trim());
     };
-    utterance.onend = () => { setSpeaking(false); setCaption(''); };
-    utterance.onerror = () => { setSpeaking(false); setCaption(''); };
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
-    setSpeaking(true);
+    utterance.onend = () => {
+      if (continueAfter && index < (lesson?.slides.length ?? 0) - 1) {
+        const nextIndex = index + 1; setSlideIndex(nextIndex);
+        window.setTimeout(() => speakSlideAt(nextIndex, true), 250);
+      } else { setSpeaking(false); setAutoPlay(false); setCaption(''); }
+    };
+    utterance.onerror = () => { setSpeaking(false); setAutoPlay(false); setCaption(''); };
+    window.speechSynthesis.cancel(); window.speechSynthesis.speak(utterance); setSpeaking(true);
+  };
+
+  const speakLesson = () => {
+    if (!currentSlide || !('speechSynthesis' in window)) { setError('Speech narration is not supported in this browser.'); return; }
+    if (speaking) { stopSpeech(); return; }
+    speakSlideAt(slideIndex, false);
+  };
+
+  const toggleAutoPlay = () => {
+    if (autoPlay || speaking) { stopSpeech(); return; }
+    setAutoPlay(true); speakSlideAt(slideIndex, true);
   };
 
   return (
@@ -131,12 +161,12 @@ export function ClassroomModule({ profile }: Props) {
             </div>
           </div>
           {caption && <div className="border-t border-violet-200 bg-violet-50 px-5 py-3 text-sm text-violet-950 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-100" aria-live="polite"><span className="mr-2 text-xs font-semibold uppercase tracking-wider">Live captions</span>{caption}</div>}
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4"><button type="button" onClick={() => { stopSpeech(); setSlideIndex(i => Math.max(0,i-1)); }} disabled={slideIndex===0} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-40 dark:border-slate-700"><ChevronLeft className="h-4 w-4" />Previous</button><button type="button" onClick={speakLesson} className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white"><Volume2 className="h-4 w-4" />{speaking ? 'Stop narration' : 'Read this slide'}</button><button type="button" onClick={() => { stopSpeech(); setSlideIndex(i => Math.min(lesson.slides.length-1,i+1)); }} disabled={slideIndex===lesson.slides.length-1} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-40 dark:border-slate-700">Next<ChevronRight className="h-4 w-4" /></button></div>
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4"><button type="button" onClick={() => { stopSpeech(); setSlideIndex(i => Math.max(0,i-1)); }} disabled={slideIndex===0} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-40 dark:border-slate-700"><ChevronLeft className="h-4 w-4" />Previous</button><button type="button" onClick={speakLesson} className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white"><Volume2 className="h-4 w-4" />{speaking ? 'Stop narration' : 'Read this slide'}</button><button type="button" onClick={toggleAutoPlay} className="inline-flex items-center gap-2 rounded-lg border border-violet-300 px-3 py-2 text-sm font-medium text-violet-700 dark:border-violet-800 dark:text-violet-200">{autoPlay ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}{autoPlay ? 'Stop lesson' : 'Play all slides'}</button><button type="button" onClick={() => { stopSpeech(); setSlideIndex(i => Math.min(lesson.slides.length-1,i+1)); }} disabled={slideIndex===lesson.slides.length-1} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-40 dark:border-slate-700">Next<ChevronRight className="h-4 w-4" /></button></div>
         </div>
         {lesson.sources.length > 0 && <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0D1326]"><h3 className="font-semibold text-slate-900 dark:text-white">Research sources</h3><ul className="mt-2 space-y-2">{lesson.sources.map((s,i) => <li key={i}><a href={s.url} target="_blank" rel="noreferrer" className="text-sm text-violet-600 underline dark:text-violet-300">{s.title}</a></li>)}</ul></div>}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1326]"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-lg font-semibold text-slate-900 dark:text-white">Knowledge check</h3><p className="text-sm text-slate-500">Answer these questions to review the lesson.</p></div><span className="text-xs text-slate-500">{lesson.quiz.length} questions</span></div><div className="mt-4 space-y-5">{lesson.quiz.map((q,i) => <fieldset key={i} className="space-y-2"><legend className="text-sm font-semibold text-slate-800 dark:text-slate-200">{i+1}. {q.question}</legend>{q.options.map((option,j) => <label key={j} className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700"><input type="radio" name={`question-${i}`} checked={answers[i]===j} disabled={submitted} onChange={() => setAnswers(a => ({...a,[i]:j}))} />{option}</label>)}{submitted && <p className={`text-sm ${answers[i]===q.answerIndex ? 'text-emerald-600' : 'text-amber-600'}`}>{answers[i]===q.answerIndex ? 'Correct. ' : 'Review: '}{q.explanation}</p>}</fieldset>)}</div>{!submitted ? <button type="button" disabled={Object.keys(answers).length!==lesson.quiz.length} onClick={() => setSubmitted(true)} className="mt-5 rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">Check my answers</button> : <div className="mt-5 flex items-center justify-between rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200"><span>Your score: {score} / {lesson.quiz.length}</span><button type="button" onClick={() => {setAnswers({});setSubmitted(false);}} className="inline-flex items-center gap-2"><RotateCcw className="h-4 w-4" />Try again</button></div>}</div>
       </section>}
-      <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">Classroom now includes animated visual cues, slide progress and live captions during browser narration. It does not yet export a rendered MP4 or provide a lifelike talking-avatar video; those require a separate video-generation service.</p>
+      <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">Classroom includes slide-by-slide narration, optional automatic narration across the full lesson, live captions and cloud progress saving for signed-in students. It does not yet export a rendered MP4 or provide a lifelike talking-avatar video; those require a separate video-generation service.</p>
     </div>
   );
 }
