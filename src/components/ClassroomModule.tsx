@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, CheckCircle2, ChevronLeft, ChevronRight, GraduationCap, Loader2, Pause, Play, RotateCcw, Sparkles, Volume2 } from 'lucide-react';
+import { BookOpen, CheckCircle2, ChevronLeft, ChevronRight, GraduationCap, Loader2, Pause, Play, RotateCcw, Sparkles, Volume2, UserRound, MessageCircle } from 'lucide-react';
 import { postJson } from '../lib/api';
 import { auth } from '../lib/firebase';
 import { saveClassroomProgress } from '../lib/firestoreService';
@@ -151,22 +151,44 @@ export function ClassroomModule({ profile }: Props) {
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0D1326]">
           <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800"><span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{format === 'teacher' ? 'AI Teacher • Lesson presentation' : 'Visual lesson • Slide deck'}</span><span className="text-xs text-slate-500">Slide {slideIndex + 1} of {lesson.slides.length}</span></div>
           <div className="h-1.5 bg-slate-100 dark:bg-slate-800"><div className="h-full rounded-r-full bg-violet-500 transition-all duration-500" style={{ width: `${((slideIndex + 1) / lesson.slides.length) * 100}%` }} /></div>
-          <div className="min-h-[290px] bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-950 p-6 text-white sm:p-10">
-            <div className="mx-auto max-w-3xl">
-              <div className="mb-6 flex items-center gap-3"><div className="grid h-12 w-12 place-items-center rounded-2xl bg-violet-500/20 motion-safe:animate-pulse"><GraduationCap className="h-7 w-7 text-violet-200" /></div><div><p className="text-xs uppercase tracking-widest text-violet-200">{format === 'teacher' ? 'Your AI instructor' : 'Concept visual'}</p><p className="text-xs text-slate-400">{role}</p></div></div>
-              <h3 className="text-3xl font-bold leading-tight">{currentSlide.title}</h3>
-              <p className="mt-5 rounded-xl border border-violet-300/20 bg-white/10 p-4 text-lg font-semibold text-violet-100">{currentSlide.keyPoint}</p>
-              <p className="mt-5 text-base leading-8 text-slate-200">{currentSlide.explanation}</p>
-              <div className="mt-6 rounded-xl border border-dashed border-violet-300/40 bg-violet-400/10 p-4"><p className="text-xs font-semibold uppercase tracking-wider text-violet-200">Visual idea</p><p className="mt-1 text-sm text-slate-200">{currentSlide.visualIdea}</p><div className="mt-4 flex items-center gap-2" aria-hidden="true"><span className="h-2.5 w-2.5 rounded-full bg-violet-300 motion-safe:animate-pulse" /><span className="h-px flex-1 bg-violet-300/60" /><span className="h-3.5 w-3.5 rounded-md border border-violet-200 bg-violet-400/40 motion-safe:animate-pulse" /><span className="h-px flex-1 bg-violet-300/60" /><span className="h-2.5 w-2.5 rounded-full bg-indigo-200 motion-safe:animate-pulse" /></div></div>
+          {format === 'slides' ? (
+            <div className="min-h-[330px] overflow-hidden bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-950 p-6 text-white sm:p-10">
+              <div className="mx-auto max-w-3xl">
+                <div className="mb-6 flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-widest text-violet-200">Animated visual lesson</p><p className="mt-1 text-xs text-slate-400">{role} • {level}</p></div><span className="rounded-full border border-violet-300/30 bg-violet-300/10 px-3 py-1 text-xs text-violet-100">Concept {slideIndex + 1}</span></div>
+                <h3 className="text-3xl font-bold leading-tight">{currentSlide.title}</h3>
+                <p className="mt-5 rounded-xl border border-violet-300/20 bg-white/10 p-4 text-lg font-semibold text-violet-100">{currentSlide.keyPoint}</p>
+                <p className="mt-5 text-base leading-8 text-slate-200">{currentSlide.explanation}</p>
+                <div className="mt-7 rounded-xl border border-dashed border-violet-300/40 bg-violet-400/10 p-4"><p className="text-xs font-semibold uppercase tracking-wider text-violet-200">Visual storyboard</p><p className="mt-1 text-sm text-slate-200">{currentSlide.visualIdea}</p><div className="mt-5 flex items-center gap-3" aria-hidden="true"><span className="h-10 w-10 rounded-xl border border-violet-200/50 bg-violet-300/20 motion-safe:animate-pulse" /><span className="h-1 flex-1 rounded-full bg-gradient-to-r from-violet-300 to-indigo-300" /><span className="h-12 w-12 rounded-full border border-indigo-200/50 bg-indigo-300/20 motion-safe:animate-bounce" /><span className="h-1 flex-1 rounded-full bg-gradient-to-r from-indigo-300 to-violet-300" /><span className="h-10 w-10 rounded-xl border border-violet-200/50 bg-violet-300/20 motion-safe:animate-pulse" /></div></div>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="min-h-[330px] bg-slate-50 p-5 dark:bg-slate-950 sm:p-8">
+              <div className="mx-auto grid max-w-4xl gap-5 md:grid-cols-[190px_1fr]">
+                <aside className="flex flex-col items-center justify-center rounded-2xl bg-gradient-to-b from-indigo-700 to-violet-900 p-5 text-center text-white">
+                  <div className="grid h-20 w-20 place-items-center rounded-full border-4 border-white/30 bg-white/15 shadow-lg"><UserRound className="h-11 w-11" /></div>
+                  <p className="mt-4 font-semibold">CareerPilot AI Tutor</p><p className="mt-1 text-xs text-indigo-100">{role}</p>
+                  <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-xs"><MessageCircle className="h-3 w-3" /> Teacher-led lesson</span>
+                </aside>
+                <div className="space-y-4">
+                  <div className="rounded-2xl rounded-tl-sm border border-indigo-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-[#0D1326]">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">Teacher explains • Part {slideIndex + 1}</p>
+                    <h3 className="text-2xl font-bold text-slate-900 dark:text-white">{currentSlide.title}</h3>
+                    <p className="mt-3 text-base font-semibold leading-7 text-indigo-800 dark:text-indigo-200">{currentSlide.keyPoint}</p>
+                    <p className="mt-3 text-sm leading-7 text-slate-700 dark:text-slate-300">{currentSlide.explanation}</p>
+                  </div>
+                  <div className="rounded-xl border border-dashed border-indigo-300 bg-indigo-50 p-4 dark:border-indigo-900 dark:bg-indigo-950/30"><p className="text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">Teacher's example / analogy</p><p className="mt-1 text-sm leading-6 text-slate-700 dark:text-slate-300">{currentSlide.visualIdea}</p></div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Use “Read this slide” to hear the tutor explain this part, or “Play all slides” for the full lesson.</p>
+                </div>
+              </div>
+            </div>
+          )}
           {caption && <div className="border-t border-violet-200 bg-violet-50 px-5 py-3 text-sm text-violet-950 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-100" aria-live="polite"><span className="mr-2 text-xs font-semibold uppercase tracking-wider">Live captions</span>{caption}</div>}
           <div className="flex flex-wrap items-center justify-between gap-3 p-4"><button type="button" onClick={() => { stopSpeech(); setSlideIndex(i => Math.max(0,i-1)); }} disabled={slideIndex===0} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-40 dark:border-slate-700"><ChevronLeft className="h-4 w-4" />Previous</button><button type="button" onClick={speakLesson} className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white"><Volume2 className="h-4 w-4" />{speaking ? 'Stop narration' : 'Read this slide'}</button><button type="button" onClick={toggleAutoPlay} className="inline-flex items-center gap-2 rounded-lg border border-violet-300 px-3 py-2 text-sm font-medium text-violet-700 dark:border-violet-800 dark:text-violet-200">{autoPlay ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}{autoPlay ? 'Stop lesson' : 'Play all slides'}</button><button type="button" onClick={() => { stopSpeech(); setSlideIndex(i => Math.min(lesson.slides.length-1,i+1)); }} disabled={slideIndex===lesson.slides.length-1} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-40 dark:border-slate-700">Next<ChevronRight className="h-4 w-4" /></button></div>
         </div>
         {lesson.sources.length > 0 && <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0D1326]"><h3 className="font-semibold text-slate-900 dark:text-white">Research sources</h3><ul className="mt-2 space-y-2">{lesson.sources.map((s,i) => <li key={i}><a href={s.url} target="_blank" rel="noreferrer" className="text-sm text-violet-600 underline dark:text-violet-300">{s.title}</a></li>)}</ul></div>}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1326]"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-lg font-semibold text-slate-900 dark:text-white">Knowledge check</h3><p className="text-sm text-slate-500">Answer these questions to review the lesson.</p></div><span className="text-xs text-slate-500">{lesson.quiz.length} questions</span></div><div className="mt-4 space-y-5">{lesson.quiz.map((q,i) => <fieldset key={i} className="space-y-2"><legend className="text-sm font-semibold text-slate-800 dark:text-slate-200">{i+1}. {q.question}</legend>{q.options.map((option,j) => <label key={j} className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700"><input type="radio" name={`question-${i}`} checked={answers[i]===j} disabled={submitted} onChange={() => setAnswers(a => ({...a,[i]:j}))} />{option}</label>)}{submitted && <p className={`text-sm ${answers[i]===q.answerIndex ? 'text-emerald-600' : 'text-amber-600'}`}>{answers[i]===q.answerIndex ? 'Correct. ' : 'Review: '}{q.explanation}</p>}</fieldset>)}</div>{!submitted ? <button type="button" disabled={Object.keys(answers).length!==lesson.quiz.length} onClick={() => setSubmitted(true)} className="mt-5 rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">Check my answers</button> : <div className="mt-5 flex items-center justify-between rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200"><span>Your score: {score} / {lesson.quiz.length}</span><button type="button" onClick={() => {setAnswers({});setSubmitted(false);}} className="inline-flex items-center gap-2"><RotateCcw className="h-4 w-4" />Try again</button></div>}</div>
       </section>}
-      <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">Classroom includes slide-by-slide narration, optional automatic narration across the full lesson, live captions and cloud progress saving for signed-in students. It does not yet export a rendered MP4 or provide a lifelike talking-avatar video; those require a separate video-generation service.</p>
+      <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">Animated Slides uses a visual storyboard layout with animated concept cues. AI Teacher uses a separate tutor-led dialogue layout with a teacher panel and explanation bubbles; both currently use browser voice narration and captions. The teacher illustration is not a talking avatar, and neither mode exports an MP4 yet.</p>
     </div>
   );
 }
