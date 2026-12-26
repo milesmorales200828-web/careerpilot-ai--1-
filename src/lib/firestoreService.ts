@@ -483,8 +483,50 @@ export async function clearChatMessages(userId: string): Promise<void> {
   }
 }
 
+
+export interface ClassroomProgressRecord {
+  id: string;
+  userId: string;
+  role: string;
+  topic: string;
+  lessonTitle: string;
+  currentSlide: number;
+  totalSlides: number;
+  completed: boolean;
+  quizScore: number;
+  quizTotal: number;
+}
+
+export async function saveClassroomProgress(
+  userId: string,
+  progress: ClassroomProgressRecord,
+): Promise<void> {
+  const progressId = sanitizeId(progress.id);
+  const ref = doc(db, `users/${userId}/classroomProgress`, progressId);
+  try {
+    const existing = await getDoc(ref);
+    const payload = {
+      id: progressId,
+      userId,
+      role: progress.role.trim().slice(0, 120),
+      topic: progress.topic.trim().slice(0, 160),
+      lessonTitle: progress.lessonTitle.trim().slice(0, 200),
+      currentSlide: Math.max(0, Math.min(100, Math.floor(progress.currentSlide))),
+      totalSlides: Math.max(1, Math.min(100, Math.floor(progress.totalSlides))),
+      completed: Boolean(progress.completed),
+      quizScore: Math.max(0, Math.min(100, Math.floor(progress.quizScore))),
+      quizTotal: Math.max(0, Math.min(100, Math.floor(progress.quizTotal))),
+      ...(existing.exists() ? {} : { createdAt: serverTimestamp() }),
+      updatedAt: serverTimestamp(),
+    };
+    await setDoc(ref, payload, { merge: true });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `users/${userId}/classroomProgress/${progressId}`);
+  }
+}
+
 export async function deleteAllUserData(userId: string): Promise<void> {
-  const subcollections = ['savedJobs', 'roadmaps', 'searches', 'chatMessages'];
+  const subcollections = ['savedJobs', 'roadmaps', 'searches', 'chatMessages', 'classroomProgress'];
   try {
     for (const sub of subcollections) {
       while (true) {
