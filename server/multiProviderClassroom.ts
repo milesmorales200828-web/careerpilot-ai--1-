@@ -23,7 +23,7 @@ async function requestProvider(
   prompt: string,
   signal: AbortSignal,
 ): Promise<string> {
-  const timeoutSignal = AbortSignal.any([signal, AbortSignal.timeout(30000)]);
+  const timeoutSignal = AbortSignal.any([signal, AbortSignal.timeout(60000)]);
   let response: Response;
 
   if (provider === 'Gemini') {
@@ -34,7 +34,7 @@ async function requestProvider(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.3, maxOutputTokens: 5000 },
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.3, maxOutputTokens: 10000 },
       }),
       signal: timeoutSignal,
     });
@@ -47,7 +47,7 @@ async function requestProvider(
         messages: [{ role: 'system', content: 'You are an accurate, patient technical educator. Return valid JSON only.' }, { role: 'user', content: prompt }],
         response_format: { type: 'json_object' },
         temperature: 0.3,
-        max_tokens: 5000,
+        max_tokens: 10000,
       }),
       signal: timeoutSignal,
     });
