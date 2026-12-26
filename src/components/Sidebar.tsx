@@ -1,6 +1,7 @@
 import {
   BarChart3,
   BookOpen,
+  GraduationCap,
   Briefcase,
   LayoutDashboard,
   MessageSquare,
@@ -30,6 +31,7 @@ const NAV_ITEMS: { id: AppSection; label: string; icon: typeof LayoutDashboard }
   { id: 'search', label: 'Job Search', icon: Search },
   { id: 'gap', label: 'Skill Gap Analysis', icon: BarChart3 },
   { id: 'resources', label: 'RESOURCES', icon: BookOpen },
+  { id: 'classroom', label: 'AI Classroom', icon: GraduationCap },
   { id: 'assistant', label: 'Career Assistant', icon: MessageSquare },
 ];
 
