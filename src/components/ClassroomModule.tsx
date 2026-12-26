@@ -162,23 +162,48 @@ export function ClassroomModule({ profile }: Props) {
               </div>
             </div>
           ) : (
-            <div className="min-h-[330px] bg-slate-50 p-5 dark:bg-slate-950 sm:p-8">
-              <div className="mx-auto grid max-w-4xl gap-5 md:grid-cols-[190px_1fr]">
-                <aside className="flex flex-col items-center justify-center rounded-2xl bg-gradient-to-b from-indigo-700 to-violet-900 p-5 text-center text-white">
-                  <div className="grid h-20 w-20 place-items-center rounded-full border-4 border-white/30 bg-white/15 shadow-lg"><UserRound className="h-11 w-11" /></div>
-                  <p className="mt-4 font-semibold">CareerPilot AI Tutor</p><p className="mt-1 text-xs text-indigo-100">{role}</p>
-                  <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-xs"><MessageCircle className="h-3 w-3" /> Teacher-led lesson</span>
-                </aside>
-                <div className="space-y-4">
-                  <div className="rounded-2xl rounded-tl-sm border border-indigo-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-[#0D1326]">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">Teacher explains • Part {slideIndex + 1}</p>
-                    <h3 className="text-2xl font-bold text-slate-900 dark:text-white">{currentSlide.title}</h3>
-                    <p className="mt-3 text-base font-semibold leading-7 text-indigo-800 dark:text-indigo-200">{currentSlide.keyPoint}</p>
-                    <p className="mt-3 text-sm leading-7 text-slate-700 dark:text-slate-300">{currentSlide.explanation}</p>
+            <div className="bg-[#080d1c] p-4 text-white sm:p-7">
+              <div className="mx-auto grid max-w-5xl gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+                <section className="relative flex min-h-[390px] flex-col justify-between overflow-hidden rounded-3xl border border-indigo-300/20 bg-[radial-gradient(ellipse_at_50%_30%,#4338a8_0%,#20245c_42%,#11172f_78%)] p-6 sm:p-8">
+                  <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full border border-white/10" />
+                  <div className="absolute -right-8 -top-8 h-40 w-40 rounded-full border border-white/10" />
+                  <div className="relative flex items-center justify-between gap-3">
+                    <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/20 px-3 py-1.5 text-xs font-medium text-indigo-100"><span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_12px_#34d399]" /> AI TUTOR SESSION</span>
+                    <span className="text-xs text-indigo-100/70">{role}</span>
                   </div>
-                  <div className="rounded-xl border border-dashed border-indigo-300 bg-indigo-50 p-4 dark:border-indigo-900 dark:bg-indigo-950/30"><p className="text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">Teacher's example / analogy</p><p className="mt-1 text-sm leading-6 text-slate-700 dark:text-slate-300">{currentSlide.visualIdea}</p></div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Use “Read this slide” to hear the tutor explain this part, or “Play all slides” for the full lesson.</p>
-                </div>
+                  <div className="relative flex flex-1 flex-col items-center justify-center py-8 text-center">
+                    <div className="relative grid h-36 w-36 place-items-center rounded-full border border-indigo-100/40 bg-gradient-to-br from-indigo-300/30 to-fuchsia-300/10 shadow-[0_0_70px_rgba(129,140,248,0.28)]">
+                      <div className="absolute inset-2 rounded-full border border-white/20" />
+                      <UserRound className="h-20 w-20 text-white drop-shadow-lg" strokeWidth={1.25} />
+                      <span className="absolute -bottom-1 -right-1 grid h-10 w-10 place-items-center rounded-full border-4 border-[#24265e] bg-violet-400"><Volume2 className="h-4 w-4 text-white" /></span>
+                    </div>
+                    <h3 className="mt-6 text-xl font-bold tracking-tight">CareerPilot AI Tutor</h3>
+                    <p className="mt-1 text-sm text-indigo-100/75">Your personal {level.toLowerCase()}-level instructor</p>
+                    <div className="mt-6 flex h-8 items-center justify-center gap-1.5" aria-hidden="true">
+                      {[0,1,2,3,4,5,6,7,8,9,10,11,12].map((bar) => <span key={bar} className="w-1 rounded-full bg-indigo-200/80 motion-safe:animate-pulse" style={{ height: `${10 + ((bar * 7) % 17)}px`, animationDelay: `${bar * 70}ms` }} />)}
+                    </div>
+                    <p className="mt-2 text-[11px] uppercase tracking-[0.2em] text-indigo-100/60">{speaking ? 'Tutor is speaking' : 'Ready to teach'}</p>
+                  </div>
+                  <div className="relative flex items-center justify-between border-t border-white/10 pt-4 text-xs text-indigo-100/75">
+                    <span>Lesson {slideIndex + 1} / {lesson.slides.length}</span><span>{Math.round(((slideIndex + 1) / lesson.slides.length) * 100)}% complete</span>
+                  </div>
+                </section>
+                <section className="flex flex-col gap-4">
+                  <div className="rounded-3xl border border-white/10 bg-[#111a31] p-5 shadow-xl sm:p-6">
+                    <div className="mb-4 flex items-center justify-between gap-3">
+                      <span className="text-xs font-semibold uppercase tracking-[0.16em] text-violet-300">Today's lesson</span>
+                      <span className="rounded-full bg-violet-400/10 px-3 py-1 text-xs text-violet-200">Part {slideIndex + 1}</span>
+                    </div>
+                    <h3 className="text-2xl font-bold leading-tight text-white sm:text-3xl">{currentSlide.title}</h3>
+                    <p className="mt-4 border-l-2 border-violet-400 pl-4 text-base font-semibold leading-7 text-indigo-100">{currentSlide.keyPoint}</p>
+                    <p className="mt-4 text-sm leading-7 text-slate-300">{currentSlide.explanation}</p>
+                  </div>
+                  <div className="rounded-2xl border border-violet-300/20 bg-violet-400/[0.07] p-5">
+                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-violet-200"><Sparkles className="h-4 w-4" /> Think of it this way</div>
+                    <p className="mt-3 text-sm leading-7 text-slate-200">{currentSlide.visualIdea}</p>
+                  </div>
+                  <p className="px-1 text-xs leading-5 text-slate-400">Press <strong className="text-slate-200">Read this slide</strong> to hear the tutor, or <strong className="text-slate-200">Play all slides</strong> to follow the complete lesson.</p>
+                </section>
               </div>
             </div>
           )}
