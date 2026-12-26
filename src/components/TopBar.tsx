@@ -25,6 +25,7 @@ export const SECTION_LABELS: Record<AppSection, string> = {
   search: 'Job Role Search',
   gap: 'Skill Gap Comparison',
   resources: 'RESOURCES & Learning Roadmap',
+  classroom: 'AI Classroom',
   assistant: 'AI Career Assistant',
 };
 
