@@ -156,7 +156,7 @@ export function ClassroomModule({ profile }: Props) {
         <span className="text-xs text-cyan-100/70">{role}</span>
       </div>
       <div className="relative flex flex-1 flex-col items-center justify-center py-5 text-center">
-        <style>{\`
+        <style>{`
           @keyframes pilotFloat { 0%,100% { transform: translateY(0) rotateY(-4deg); } 50% { transform: translateY(-8px) rotateY(4deg); } }
           @keyframes pilotHead { 0%,100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg) translateY(-3px); } }
           @keyframes pilotArmL { 0%,100% { transform: rotate(12deg); } 50% { transform: rotate(-8deg); } }
@@ -168,7 +168,7 @@ export function ClassroomModule({ profile }: Props) {
           .pilot-speaking .pilot-arm-left { animation: pilotArmL 2.1s ease-in-out infinite; transform-origin: top center; }
           .pilot-speaking .pilot-arm-right { animation: pilotArmR 2.1s ease-in-out infinite; transform-origin: top center; }
           @media (prefers-reduced-motion: reduce) { .pilot-float,.pilot-speaking .pilot-head,.pilot-speaking .pilot-mouth,.pilot-speaking .pilot-arm-left,.pilot-speaking .pilot-arm-right { animation: none !important; } }
-        \`}</style>
+        `}</style>
         <div className={'pilot-float relative flex h-[270px] w-[280px] items-end justify-center ' + (speaking ? 'pilot-speaking' : '')} style={{ perspective: '900px' }}>
           <div className="absolute bottom-1 h-8 w-48 rounded-[50%] bg-cyan-400/20 blur-xl" />
           <div className="absolute bottom-3 h-5 w-44 rounded-[50%] border border-cyan-200/30 bg-slate-950/70 shadow-[0_0_28px_rgba(34,211,238,0.2)]" />
