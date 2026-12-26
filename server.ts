@@ -722,17 +722,12 @@ ${context}`,
     if (!role || !topic || !title) {
       return res.status(400).json({ error: 'Missing lesson details for image generation.' });
     }
-    const apiKey = process.env.OPENAI_API_KEY?.trim();
-    if (!apiKey) {
-      return res.status(503).json({ error: 'Add OPENAI_API_KEY to your server .env file to generate classroom pictures.' });
-    }
 
-    const cacheKey = `classroom-visual:v1:${role}:${topic}:${level}:${title}:${visualIdea}`.toLowerCase();
-    const cached = getCached<{ imageDataUrl: string }>(cacheKey);
+    const cacheKey = `classroom-visual:v2:${role}:${topic}:${level}:${title}:${visualIdea}`.toLowerCase();
+    const cached = getCached<{ imageDataUrl: string; generatedBy: string }>(cacheKey);
     if (cached) return res.json(cached);
 
-    try {
-      const prompt = `Create one polished educational illustration for a digital classroom slide.
+    const prompt = `Create one polished educational illustration for a digital classroom slide.
 Career role: ${role}
 Course topic: ${topic}
 Learner level: ${level}
@@ -742,36 +737,89 @@ Explanation context: ${explanation}
 Visual brief: ${visualIdea}
 
 Make the picture directly teach the stated concept. Use a clear, accurate, well-organized diagram or realistic educational scene appropriate to the subject. Use readable labels only when essential, correct spelling, uncluttered composition, high contrast, and a professional modern textbook infographic style. Do not include a robot, presenter, watermark, logo, decorative title card, or unrelated objects. Avoid tiny text; communicate visually.`;
-      const response = await fetch('https://api.openai.com/v1/images/generations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({
-          model: process.env.OPENAI_CLASSROOM_IMAGE_MODEL || 'gpt-image-1-mini',
-          prompt,
-          size: '1024x1024',
-          quality: 'low',
-          output_format: 'webp',
-        }),
-        signal: AbortSignal.timeout(90000),
-      });
-      const body = await response.json() as { data?: Array<{ b64_json?: string }>; error?: { message?: string } };
-      if (!response.ok) {
-        console.error('Classroom image generation failed:', response.status, body.error?.message || 'OpenAI image request failed');
-        return res.status(response.status === 429 ? 429 : 502).json({
-          error: response.status === 429
-            ? 'The image-generation limit or billing allowance has been reached. Check your OpenAI API usage and billing.'
-            : 'OpenAI could not generate this classroom picture. Check image-model access and API billing.',
+
+    const failures: string[] = [];
+
+    // Primary image provider: OpenAI. If its account has no credits or is rate-limited,
+    // continue to the configured Hugging Face provider rather than stopping the lesson.
+    const openAiKey = process.env.OPENAI_API_KEY?.trim();
+    if (openAiKey) {
+      try {
+        const response = await fetch('https://api.openai.com/v1/images/generations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openAiKey}` },
+          body: JSON.stringify({
+            model: process.env.OPENAI_CLASSROOM_IMAGE_MODEL || 'gpt-image-1-mini',
+            prompt,
+            size: '1024x1024',
+            quality: 'low',
+            output_format: 'webp',
+          }),
+          signal: AbortSignal.timeout(90000),
         });
+        const body = await response.json() as { data?: Array<{ b64_json?: string }>; error?: { message?: string } };
+        if (response.ok) {
+          const imageBase64 = body.data?.[0]?.b64_json;
+          if (imageBase64) {
+            const payload = { imageDataUrl: `data:image/webp;base64,${imageBase64}`, generatedBy: 'OpenAI' };
+            setCached(cacheKey, payload);
+            return res.json(payload);
+          }
+          failures.push('OpenAI returned no image data.');
+        } else {
+          const reason = body.error?.message || `HTTP ${response.status}`;
+          failures.push(`OpenAI: ${reason.slice(0, 220)}`);
+          console.warn('Classroom OpenAI image provider failed:', response.status, reason);
+        }
+      } catch (err) {
+        failures.push(`OpenAI: ${getErrorMessage(err).slice(0, 180)}`);
       }
-      const imageBase64 = body.data?.[0]?.b64_json;
-      if (!imageBase64) return res.status(502).json({ error: 'The image service returned no picture. Please try this slide again.' });
-      const payload = { imageDataUrl: `data:image/webp;base64,${imageBase64}` };
-      setCached(cacheKey, payload);
-      return res.json(payload);
-    } catch (err) {
-      console.error('Classroom visual request failed:', getErrorMessage(err));
-      return res.status(502).json({ error: 'Could not create the classroom picture. Please try again.' });
     }
+
+    // Secondary image provider: Hugging Face Inference. Create a free/user token
+    // at huggingface.co/settings/tokens and store it as HF_TOKEN in the server .env.
+    const hfToken = (process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY)?.trim();
+    if (hfToken) {
+      try {
+        const model = process.env.HF_CLASSROOM_IMAGE_MODEL || 'black-forest-labs/FLUX.1-schnell';
+        const response = await fetch(`https://router.huggingface.co/hf-inference/models/${encodeURIComponent(model)}`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${hfToken}`,
+            'Content-Type': 'application/json',
+            Accept: 'image/png',
+          },
+          body: JSON.stringify({ inputs: prompt, options: { wait_for_model: true } }),
+          signal: AbortSignal.timeout(120000),
+        });
+        const contentType = response.headers.get('content-type') || '';
+        if (response.ok && contentType.startsWith('image/')) {
+          const bytes = Buffer.from(await response.arrayBuffer());
+          if (bytes.length > 0) {
+            const mime = contentType.split(';')[0] || 'image/png';
+            const payload = { imageDataUrl: `data:${mime};base64,${bytes.toString('base64')}`, generatedBy: 'Hugging Face' };
+            setCached(cacheKey, payload);
+            return res.json(payload);
+          }
+        }
+        const detail = contentType.includes('json')
+          ? (await response.json().catch(() => ({})) as { error?: string }).error
+          : `HTTP ${response.status}`;
+        failures.push(`Hugging Face: ${String(detail || `HTTP ${response.status}`).slice(0, 220)}`);
+        console.warn('Classroom Hugging Face image provider failed:', response.status, detail || contentType);
+      } catch (err) {
+        failures.push(`Hugging Face: ${getErrorMessage(err).slice(0, 180)}`);
+      }
+    }
+
+    // A missing/empty image must not interrupt the lesson, narration, or quiz.
+    console.warn('No Classroom image provider succeeded:', failures.join(' | ') || 'No image API keys configured.');
+    return res.json({
+      imageDataUrl: null,
+      generatedBy: null,
+      fallback: true,
+      message: 'Image generation is unavailable right now. The lesson and narration are still available.',
+    });
   });
 
   // MODULE 5: AI Classroom lesson generation
