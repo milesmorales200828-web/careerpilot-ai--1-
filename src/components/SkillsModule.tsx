@@ -142,7 +142,7 @@ export function SkillsModule({ skills: savedSkills, onSaveSkills }: SkillsModule
         )}
         <button
           type="button"
-          onClick={() => void loadSampleStarterSkills()
+          onClick={() => void loadSampleStarterSkills()}
           disabled={saving}
           className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0D1326] text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-violet-500 transition-colors whitespace-nowrap shrink-0"
         >
