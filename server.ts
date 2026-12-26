@@ -794,7 +794,15 @@ Create 5 to 7 slides and exactly 4 multiple-choice quiz questions. Each question
       setCached(cacheKey, payload);
       return res.json(payload);
     } catch (err) {
-      console.error('Classroom lesson generation failed:', getErrorMessage(err));
+      const message = getErrorMessage(err);
+      console.error('Classroom lesson generation failed:', message);
+
+      if (isRateLimitError(err)) {
+        return res.status(429).json({
+          error: 'All configured Classroom AI providers are currently over quota or rate-limited. If Gemini has reached its daily request limit (RPD), wait for its quota reset or configure another provider key (OpenAI, Anthropic, or Groq) in your server .env file.',
+        });
+      }
+
       return handleGeminiError(res, err);
     }
   });
