@@ -23,6 +23,7 @@ export function ClassroomModule({ profile }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [speaking, setSpeaking] = useState(false);
+  const [caption, setCaption] = useState('');
 
   const currentSlide = lesson?.slides[slideIndex];
   const score = useMemo(() => lesson?.quiz.reduce((n, q, i) => n + (answers[i] === q.answerIndex ? 1 : 0), 0) ?? 0, [lesson, answers]);
@@ -30,6 +31,7 @@ export function ClassroomModule({ profile }: Props) {
   const stopSpeech = () => {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     setSpeaking(false);
+    setCaption('');
   };
 
   const generateLesson = async (event: React.FormEvent) => {
@@ -63,10 +65,16 @@ export function ClassroomModule({ profile }: Props) {
       return;
     }
     if (speaking) { stopSpeech(); return; }
-    const utterance = new SpeechSynthesisUtterance(`${currentSlide.title}. ${currentSlide.keyPoint}. ${currentSlide.explanation}`);
+    const narrationText = `${currentSlide.title}. ${currentSlide.keyPoint}. ${currentSlide.explanation}`;
+    const utterance = new SpeechSynthesisUtterance(narrationText);
     utterance.rate = 0.94;
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => setSpeaking(false);
+    utterance.onboundary = event => {
+      const start = Math.max(0, event.charIndex - 55);
+      const end = Math.min(narrationText.length, event.charIndex + Math.max(event.charLength || 1, 85));
+      setCaption(narrationText.slice(start, end).trim());
+    };
+    utterance.onend = () => { setSpeaking(false); setCaption(''); };
+    utterance.onerror = () => { setSpeaking(false); setCaption(''); };
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
     setSpeaking(true);
@@ -112,21 +120,23 @@ export function ClassroomModule({ profile }: Props) {
         <div className="grid gap-3 sm:grid-cols-3">{lesson.objectives.map((o,i) => <div key={i} className="rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-700 dark:border-slate-800 dark:bg-[#0D1326] dark:text-slate-300"><CheckCircle2 className="mb-2 h-4 w-4 text-emerald-500" />{o}</div>)}</div>
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0D1326]">
           <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800"><span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{format === 'teacher' ? 'AI Teacher • Lesson presentation' : 'Visual lesson • Slide deck'}</span><span className="text-xs text-slate-500">Slide {slideIndex + 1} of {lesson.slides.length}</span></div>
+          <div className="h-1.5 bg-slate-100 dark:bg-slate-800"><div className="h-full rounded-r-full bg-violet-500 transition-all duration-500" style={{ width: `${((slideIndex + 1) / lesson.slides.length) * 100}%` }} /></div>
           <div className="min-h-[290px] bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-950 p-6 text-white sm:p-10">
             <div className="mx-auto max-w-3xl">
-              <div className="mb-6 flex items-center gap-3"><div className="grid h-12 w-12 place-items-center rounded-2xl bg-violet-500/20"><GraduationCap className="h-7 w-7 text-violet-200" /></div><div><p className="text-xs uppercase tracking-widest text-violet-200">{format === 'teacher' ? 'Your AI instructor' : 'Concept visual'}</p><p className="text-xs text-slate-400">{role}</p></div></div>
+              <div className="mb-6 flex items-center gap-3"><div className="grid h-12 w-12 place-items-center rounded-2xl bg-violet-500/20 motion-safe:animate-pulse"><GraduationCap className="h-7 w-7 text-violet-200" /></div><div><p className="text-xs uppercase tracking-widest text-violet-200">{format === 'teacher' ? 'Your AI instructor' : 'Concept visual'}</p><p className="text-xs text-slate-400">{role}</p></div></div>
               <h3 className="text-3xl font-bold leading-tight">{currentSlide.title}</h3>
               <p className="mt-5 rounded-xl border border-violet-300/20 bg-white/10 p-4 text-lg font-semibold text-violet-100">{currentSlide.keyPoint}</p>
               <p className="mt-5 text-base leading-8 text-slate-200">{currentSlide.explanation}</p>
-              <div className="mt-6 rounded-xl border border-dashed border-violet-300/40 bg-violet-400/10 p-4"><p className="text-xs font-semibold uppercase tracking-wider text-violet-200">Visual idea</p><p className="mt-1 text-sm text-slate-200">{currentSlide.visualIdea}</p></div>
+              <div className="mt-6 rounded-xl border border-dashed border-violet-300/40 bg-violet-400/10 p-4"><p className="text-xs font-semibold uppercase tracking-wider text-violet-200">Visual idea</p><p className="mt-1 text-sm text-slate-200">{currentSlide.visualIdea}</p><div className="mt-4 flex items-center gap-2" aria-hidden="true"><span className="h-2.5 w-2.5 rounded-full bg-violet-300 motion-safe:animate-pulse" /><span className="h-px flex-1 bg-violet-300/60" /><span className="h-3.5 w-3.5 rounded-md border border-violet-200 bg-violet-400/40 motion-safe:animate-pulse" /><span className="h-px flex-1 bg-violet-300/60" /><span className="h-2.5 w-2.5 rounded-full bg-indigo-200 motion-safe:animate-pulse" /></div></div>
             </div>
           </div>
+          {caption && <div className="border-t border-violet-200 bg-violet-50 px-5 py-3 text-sm text-violet-950 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-100" aria-live="polite"><span className="mr-2 text-xs font-semibold uppercase tracking-wider">Live captions</span>{caption}</div>}
           <div className="flex flex-wrap items-center justify-between gap-3 p-4"><button type="button" onClick={() => { stopSpeech(); setSlideIndex(i => Math.max(0,i-1)); }} disabled={slideIndex===0} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-40 dark:border-slate-700"><ChevronLeft className="h-4 w-4" />Previous</button><button type="button" onClick={speakLesson} className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white"><Volume2 className="h-4 w-4" />{speaking ? 'Stop narration' : 'Read this slide'}</button><button type="button" onClick={() => { stopSpeech(); setSlideIndex(i => Math.min(lesson.slides.length-1,i+1)); }} disabled={slideIndex===lesson.slides.length-1} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-40 dark:border-slate-700">Next<ChevronRight className="h-4 w-4" /></button></div>
         </div>
         {lesson.sources.length > 0 && <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#0D1326]"><h3 className="font-semibold text-slate-900 dark:text-white">Research sources</h3><ul className="mt-2 space-y-2">{lesson.sources.map((s,i) => <li key={i}><a href={s.url} target="_blank" rel="noreferrer" className="text-sm text-violet-600 underline dark:text-violet-300">{s.title}</a></li>)}</ul></div>}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1326]"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-lg font-semibold text-slate-900 dark:text-white">Knowledge check</h3><p className="text-sm text-slate-500">Answer these questions to review the lesson.</p></div><span className="text-xs text-slate-500">{lesson.quiz.length} questions</span></div><div className="mt-4 space-y-5">{lesson.quiz.map((q,i) => <fieldset key={i} className="space-y-2"><legend className="text-sm font-semibold text-slate-800 dark:text-slate-200">{i+1}. {q.question}</legend>{q.options.map((option,j) => <label key={j} className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700"><input type="radio" name={`question-${i}`} checked={answers[i]===j} disabled={submitted} onChange={() => setAnswers(a => ({...a,[i]:j}))} />{option}</label>)}{submitted && <p className={`text-sm ${answers[i]===q.answerIndex ? 'text-emerald-600' : 'text-amber-600'}`}>{answers[i]===q.answerIndex ? 'Correct. ' : 'Review: '}{q.explanation}</p>}</fieldset>)}</div>{!submitted ? <button type="button" disabled={Object.keys(answers).length!==lesson.quiz.length} onClick={() => setSubmitted(true)} className="mt-5 rounded-xl bg-violet-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">Check my answers</button> : <div className="mt-5 flex items-center justify-between rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200"><span>Your score: {score} / {lesson.quiz.length}</span><button type="button" onClick={() => {setAnswers({});setSubmitted(false);}} className="inline-flex items-center gap-2"><RotateCcw className="h-4 w-4" />Try again</button></div>}</div>
       </section>}
-      <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">Classroom currently creates an interactive slide lesson with browser-based voice narration and quizzes. It does not yet export a rendered MP4 or provide a lifelike talking-avatar video; those require separate video/avatar services.</p>
+      <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">Classroom now includes animated visual cues, slide progress and live captions during browser narration. It does not yet export a rendered MP4 or provide a lifelike talking-avatar video; those require a separate video-generation service.</p>
     </div>
   );
 }
