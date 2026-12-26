@@ -37,6 +37,7 @@ Return ONE JSON object with exactly these fields:
   "requiredTechnicalSkills": ["specific technical or domain skill"],
   "requiredSoftSkills": ["specific job-relevant soft skill"],
   "experienceRequirement": "typical experience requirement; distinguish entry-level from experienced roles",
+  "verificationQuestions": ["role-specific question to clarify a relevant qualification or experience requirement"],
   "eligibilityExplanation": "explain fit using only supplied candidate facts; say when information is unknown",
   "recommendedNextSteps": ["actionable next step"],
   "priorityLearningPlan": [{"skill":"skill","priority":"High","whyItMatters":"reason"}],
