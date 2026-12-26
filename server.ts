@@ -764,7 +764,7 @@ Return ONLY one valid JSON object:
   {"question":"Role- and topic-specific understanding or application question","options":["A","B","C","D"],"answerIndex":0,"explanation":"Explain why the correct answer is best and why the concept matters."}
  ]
 }
-Create 8 to 10 substantial slides, 3 practicalActivities and exactly 5 multiple-choice quiz questions. Each slide explanation must contain at least 120-180 words (not just a few sentences), with a concrete worked example or detailed scenario. Across the lesson, include at least 3 distinct profession-specific examples and a clear step-by-step workflow or method. Each activity must include a realistic brief with enough detail to work on, a meaningful sample solution, and reasoning. Do not shorten the lesson to fit a small answer; prioritize completeness and detail. Each quiz question must have exactly 4 options and a valid answerIndex from 0 to 3. Activities must be useful for the chosen profession, not generic filler. Ensure factual accuracy.`; 
+Create 8 to 10 substantial slides, 3 practicalActivities and exactly 4 multiple-choice quiz questions. Each slide explanation must contain at least 120-180 words (not just a few sentences), with a concrete worked example or detailed scenario. Across the lesson, include at least 3 distinct profession-specific examples and a clear step-by-step workflow or method. Each activity must include a realistic brief with enough detail to work on, a meaningful sample solution, and reasoning. Do not shorten the lesson to fit a small answer; prioritize completeness and detail. Each quiz question must have exactly 4 options and a valid answerIndex from 0 to 3. Activities must be useful for the chosen profession, not generic filler. Ensure factual accuracy.`; 
 
       const response = await generateClassroomWithProviders(prompt);
 
@@ -792,7 +792,7 @@ Create 8 to 10 substantial slides, 3 practicalActivities and exactly 5 multiple-
         };
       }).filter(q => q.question && q.options.length === 4) : [];
 
-      if (slides.length < 7 || quiz.length < 5 || slides.reduce((total, slide) => total + slide.explanation.length, 0) / Math.max(slides.length, 1) < 450) {
+      if (slides.length < 7 || quiz.length < 4 || slides.reduce((total, slide) => total + slide.explanation.length, 0) / Math.max(slides.length, 1) < 450) {
         return res.status(422).json({ error: 'The AI response was too short or incomplete for a full lesson. Please generate it again, or try another configured AI provider.' });
       }
 
