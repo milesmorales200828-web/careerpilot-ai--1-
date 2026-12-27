@@ -899,7 +899,7 @@ Rules:
           const resource = item as Record<string, unknown>;
           if (!isSafeHttpUrl(resource?.url)) return false;
           const url = String(resource.url).trim();
-          const isYouTubeUrl = /(^|\\.)((www|m)\\.)?(youtube\\.com|youtu\\.be)(\\/|$)/i.test(
+          const isYouTubeUrl = /(^|\.)((www|m)\.)?(youtube\.com|youtu\.be)(\/|$)/i.test(
             (() => { try { return new URL(url).hostname; } catch { return ''; } })(),
           );
           const requestedType = sanitizeText(resource.type, 40).toLowerCase();
@@ -912,7 +912,7 @@ Rules:
           const resource = item as Record<string, unknown>;
           const url = String(resource.url).trim();
           const host = (() => { try { return new URL(url).hostname.toLowerCase(); } catch { return ''; } })();
-          const isYouTubeUrl = /(^|\\.)((www|m)\\.)?(youtube\\.com|youtu\\.be)$/.test(host);
+          const isYouTubeUrl = /(^|\.)((www|m)\.)?(youtube\.com|youtu\.be)$/.test(host);
           const rawType = sanitizeText(resource.type, 40).toLowerCase();
           const type = isYouTubeUrl
             ? 'youtube'
@@ -936,8 +936,8 @@ Rules:
         const textToClassify = `${source.title} ${source.url}`.toLowerCase();
         let type = 'free-website';
         const sourceHost = (() => { try { return new URL(source.url).hostname.toLowerCase(); } catch { return ''; } })();
-        if (/(^|\\.)((www|m)\\.)?(youtube\\.com|youtu\\.be)$/.test(sourceHost)) type = 'youtube';
-        else if (/docs\\.|documentation|developer\\./.test(textToClassify)) type = 'official-docs';
+        if (/(^|\.)((www|m)\.)?(youtube\.com|youtu\.be)$/.test(sourceHost)) type = 'youtube';
+        else if (/docs\.|documentation|developer\./.test(textToClassify)) type = 'official-docs';
         else if (/course|coursera|edx|nptel|freecodecamp|khanacademy/.test(textToClassify)) type = 'free-course';
         else if (/leetcode|hackerrank|codewars|exercism|practice/.test(textToClassify)) type = 'practice';
         else if (/interview/.test(textToClassify)) type = 'interview-prep';
@@ -946,7 +946,7 @@ Rules:
           title: source.title,
           url: source.url,
           provider: (() => {
-            try { return new URL(source.url).hostname.replace(/^www\\./, ''); }
+            try { return new URL(source.url).hostname.replace(/^www\./, ''); }
             catch { return 'Web source'; }
           })(),
           type,
@@ -958,7 +958,7 @@ Rules:
       const seenResourceUrls = new Set<string>();
       const safeResources = [...candidateResources, ...groundedResources]
         .filter((resource) => {
-          const normalizedUrl = resource.url.replace(/\\/$/, '').toLowerCase();
+          const normalizedUrl = resource.url.replace(/\/$/, '').toLowerCase();
           if (seenResourceUrls.has(normalizedUrl)) return false;
           seenResourceUrls.add(normalizedUrl);
           return true;
