@@ -5,7 +5,6 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { analyzeJobWithProviders } from './server/multiProviderJobAnalysis.js';
-import { generateClassroomWithProviders } from './server/multiProviderClassroom.js';
 import {
   GoogleGenAI,
   ThinkingLevel,
@@ -97,15 +96,6 @@ function sanitizeText(val: unknown, maxLen = 1000): string {
     .slice(0, maxLen);
 }
 
-function sanitizeMultilineText(val: unknown, maxLen = 5000): string {
-  if (typeof val !== 'string') return '';
-
-  return val
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
-    .replace(/\r\n?/g, '\n')
-    .trim()
-    .slice(0, maxLen);
-}
 
 function isSafeHttpUrl(urlStr: unknown): urlStr is string {
   if (typeof urlStr !== 'string') return false;
@@ -716,134 +706,6 @@ ${context}`,
       const message = err instanceof Error ? err.message : 'Unable to complete AI job analysis.';
       console.error('Multi-provider job analysis failed:', message);
       return res.status(503).json({ error: message });
-    }
-  });
-
-  // MODULE 5: AI Classroom lesson generation
-  app.post('/api/ai/classroom/lesson', async (req, res) => {
-    const role = sanitizeText(req.body?.role, 120);
-    const topic = sanitizeText(req.body?.topic, 160);
-    const level = ['Beginner', 'Intermediate', 'Advanced'].includes(req.body?.level)
-      ? req.body.level
-      : 'Beginner';
-
-    if (role.length < 2 || topic.length < 2) {
-      return res.status(400).json({ error: 'Please provide a career role and lesson topic.' });
-    }
-
-    const profile = (req.body?.profile || {}) as ProfileInput;
-    const context = formatProfileContext(profile);
-    const cacheKey = `classroom:v4:${role.toLowerCase()}:${topic.toLowerCase()}:${level}`;
-    const cached = getCached<{ lesson: unknown }>(cacheKey);
-    if (cached) return res.json(cached);
-
-    try {
-      const prompt = `Act as an expert, patient career tutor. Create a detailed, practical lesson for a learner preparing for this career role: ${role}.
-Lesson topic: ${topic}
-Learner level: ${level}
-Learner context:
-${context}
-
-CORE GOAL:
-This classroom supports ALL career paths, not only software or coding. Adapt the teaching style, examples, vocabulary, practice activities and assessment to the actual role and topic. The chosen role and topic must drive the content.
-
-TEACHING RULES:
-1. Teach from foundations to real-world application. Explain what each important concept means, why it matters, how it works, when professionals use it, and its limitations.
-2. Use detailed, clear explanations in logical steps. Define technical terms before relying on them. Include realistic examples, mini case studies, workflows and common mistakes.
-3. Make examples specific to the selected profession. For example: healthcare topics may use safe educational patient-care scenarios; business topics may use customer or operations cases; teaching topics may use lesson-planning examples; engineering topics may use design and troubleshooting cases; creative roles may use briefs and critique examples; programming topics may use working code. These are examples only; adapt to the actual request.
-4. Include relevant professional tools, methods, standards or processes when appropriate. Do not pretend the learner is qualified to perform regulated or safety-critical work independently. For high-stakes fields, keep examples educational and emphasize supervision, applicable standards and professional boundaries.
-5. For programming, software, data or other genuinely code-related topics only: include valid, relevant code snippets when they help teach. Explain the code line by line, syntax, expected output and common errors. Do not force code into non-coding lessons.
-6. Create 2 or 3 practicalActivities for every lesson. These must match the profession and topic. They may be scenario analysis, planning, calculations, decision-making, design tasks, communication practice, troubleshooting, portfolio tasks, or coding exercises as appropriate. Each activity needs a clear task, optional starter material, a worked sample response/solution, and a detailed explanation of the reasoning. Coding activities may include code; non-coding activities must not be turned into coding questions.
-7. Include reflection or real-world transfer: explain how the learner could apply the concept in a realistic entry-level task, internship, project or supervised workplace situation.
-8. Match difficulty to ${level}. Beginners need foundational explanations; intermediate learners need connected concepts and realistic problem-solving; advanced learners need trade-offs, edge cases and deeper analysis.
-9. Do not pad lessons with repeated generic statements. Keep each slide focused on a teachable concept and make explanations substantial enough to learn from.
-10. Be accurate. Do not invent sources, citations, statistics, laws, credentials, tools or URLs. Do not claim live web research was performed. If details vary by country or organization, say so.
-
-Return ONLY one valid JSON object:
-{
- "title":"Specific lesson title",
- "summary":"Clear overview of what the learner will understand and be able to do",
- "objectives":["measurable learning objective 1","objective 2","objective 3"],
- "slides":[
-  {"title":"Focused lesson heading","keyPoint":"One-sentence takeaway","explanation":"Detailed teaching explanation in several clear paragraphs. Define terms, explain steps and mechanisms, give a profession-specific example, and mention common mistakes or limitations where useful.","codeExample":"Optional code snippet only when genuinely relevant; otherwise empty string.","codeLanguage":"Language name or empty string.","codeExplanation":"Line-by-line explanation and expected output; otherwise empty string."}
- ],
- "practicalActivities":[
-  {"title":"Activity title","task":"Clear profession-specific task or scenario with enough detail to attempt it.","starterMaterial":"Optional case details, data, brief or starter code; empty if not needed.","sampleSolution":"Worked sample response, decision, plan, calculation, design or code solution.","explanation":"Explain the reasoning step by step, why the sample solution is appropriate, and what a learner should notice."}
- ],
- "quiz":[
-  {"question":"Role- and topic-specific understanding or application question","options":["A","B","C","D"],"answerIndex":0,"explanation":"Explain why the correct answer is best and why the concept matters."}
- ]
-}
-Create 8 to 10 substantial slides, 3 practicalActivities and exactly 4 multiple-choice quiz questions. Each slide explanation must contain at least 120-180 words (not just a few sentences), with a concrete worked example or detailed scenario. Across the lesson, include at least 3 distinct profession-specific examples and a clear step-by-step workflow or method. Each activity must include a realistic brief with enough detail to work on, a meaningful sample solution, and reasoning. Do not shorten the lesson to fit a small answer; prioritize completeness and detail. Each quiz question must have exactly 4 options and a valid answerIndex from 0 to 3. Activities must be useful for the chosen profession, not generic filler. Ensure factual accuracy.`; 
-
-      const response = await generateClassroomWithProviders(prompt);
-
-      const raw = JSON.parse(extractJsonBlock(response.text || '{}')) as Record<string, unknown>;
-      const slides = Array.isArray(raw.slides) ? raw.slides.slice(0, 10).map((slide, index) => {
-        const item = (slide || {}) as Record<string, unknown>;
-        return {
-          title: sanitizeText(item.title, 140) || `Lesson part ${index + 1}`,
-          keyPoint: sanitizeText(item.keyPoint, 300),
-          explanation: sanitizeText(item.explanation, 10000),
-          codeExample: sanitizeMultilineText(item.codeExample, 3000),
-          codeLanguage: sanitizeText(item.codeLanguage, 40),
-          codeExplanation: sanitizeText(item.codeExplanation, 3500),
-        };
-      }) : [];
-      const quiz = Array.isArray(raw.quiz) ? raw.quiz.slice(0, 4).map((question) => {
-        const item = (question || {}) as Record<string, unknown>;
-        const options = Array.isArray(item.options) ? item.options.slice(0, 4).map((option) => sanitizeText(option, 300)) : [];
-        const answerIndex = Number(item.answerIndex);
-        return {
-          question: sanitizeText(item.question, 400),
-          options,
-          answerIndex: Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < options.length ? answerIndex : 0,
-          explanation: sanitizeText(item.explanation, 1500),
-        };
-      }).filter(q => q.question && q.options.length === 4) : [];
-
-      if (slides.length < 7 || quiz.length < 4 || slides.reduce((total, slide) => total + slide.explanation.length, 0) / Math.max(slides.length, 1) < 450) {
-        return res.status(422).json({ error: 'The AI response was too short or incomplete for a full lesson. Please generate it again, or try another configured AI provider.' });
-      }
-
-      const practicalActivities = Array.isArray(raw.practicalActivities) ? raw.practicalActivities.slice(0, 3).map((activity) => {
-        const item = (activity || {}) as Record<string, unknown>;
-        return {
-          title: sanitizeText(item.title, 160),
-          task: sanitizeText(item.task, 3500),
-          starterMaterial: sanitizeMultilineText(item.starterMaterial, 5000),
-          sampleSolution: sanitizeMultilineText(item.sampleSolution, 7000),
-          explanation: sanitizeText(item.explanation, 5000),
-        };
-      }).filter(activity => activity.title && activity.task && activity.sampleSolution) : [];
-
-      const sources: { title: string; url: string }[] = [];
-
-      const payload = {
-        generatedBy: response.provider,
-        lesson: {
-          title: sanitizeText(raw.title, 160) || topic,
-          summary: sanitizeText(raw.summary, 1800),
-          objectives: Array.isArray(raw.objectives) ? raw.objectives.slice(0, 5).map(x => sanitizeText(x, 240)).filter(Boolean) : [],
-          slides,
-          practicalActivities,
-          quiz,
-          sources,
-        },
-      };
-      setCached(cacheKey, payload);
-      return res.json(payload);
-    } catch (err) {
-      const message = getErrorMessage(err);
-      console.error('Classroom lesson generation failed:', message);
-
-      if (isRateLimitError(err)) {
-        return res.status(429).json({
-          error: 'All configured Classroom AI providers are currently over quota or rate-limited. If Gemini has reached its daily request limit (RPD), wait for its quota reset or configure another provider key (OpenAI, Anthropic, or Groq) in your server .env file.',
-        });
-      }
-
-      return handleGeminiError(res, err);
     }
   });
 
