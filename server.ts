@@ -876,6 +876,56 @@ Rules:
         });
       }
 
+      // Fetch actual YouTube videos for this role using YouTube Data API v3.
+      // This is separate from Gemini/Google Search grounding, which may return other websites.
+      const youtubeResources: Array<Record<string, unknown>> = [];
+      const youtubeApiKey = process.env.YOUTUBE_API_KEY?.trim();
+      if (youtubeApiKey) {
+        try {
+          const youtubeParams = new URLSearchParams({
+            part: 'snippet',
+            type: 'video',
+            maxResults: '6',
+            q: `${targetRole} tutorial course beginner`,
+            relevanceLanguage: 'en',
+            safeSearch: 'strict',
+            videoEmbeddable: 'true',
+            key: youtubeApiKey,
+          });
+          const youtubeResponse = await fetch(
+            `https://www.googleapis.com/youtube/v3/search?${youtubeParams.toString()}`,
+            { signal: AbortSignal.timeout(10000) },
+          );
+          if (!youtubeResponse.ok) {
+            const details = await youtubeResponse.text();
+            console.warn('YouTube Data API request failed:', youtubeResponse.status, details.slice(0, 500));
+          } else {
+            const youtubeData = await youtubeResponse.json() as {
+              items?: Array<{
+                id?: { videoId?: string };
+                snippet?: { title?: string; channelTitle?: string; description?: string };
+              }>;
+            };
+            for (const video of youtubeData.items || []) {
+              const videoId = video.id?.videoId;
+              if (!videoId) continue;
+              youtubeResources.push({
+                title: sanitizeText(video.snippet?.title, 140) || 'YouTube tutorial',
+                url: `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
+                provider: sanitizeText(video.snippet?.channelTitle, 80) || 'YouTube',
+                type: 'youtube',
+                isFree: true,
+                summary: sanitizeText(video.snippet?.description, 300) || 'Video tutorial from YouTube.',
+              });
+            }
+          }
+        } catch (youtubeError) {
+          console.warn('YouTube Data API could not be reached:', getErrorMessage(youtubeError));
+        }
+      } else {
+        console.warn('YOUTUBE_API_KEY is not configured; skipping direct YouTube video search.');
+      }
+
       // Resources: keep all safe, relevant URLs. External sites may block automated
       // HEAD requests or respond slowly, so reachability checks must not silently
       // remove otherwise useful learning resources.
@@ -894,7 +944,7 @@ Rules:
         ? parsed.resources
         : [];
 
-      const candidateResources = rawResources
+      const candidateResources = [...rawResources, ...youtubeResources]
         .filter((item) => {
           const resource = item as Record<string, unknown>;
           if (!isSafeHttpUrl(resource?.url)) return false;
