@@ -748,9 +748,14 @@ ${context}
 Rules:
 1. Skip skills already at Intermediate or Advanced level.
 2. Put Beginner skills into revisionSkills or refresher stages.
-3. Include real, canonical learning resources. Do not invent URLs.
-4. Distinguish free and paid optional resources accurately.
-5. Return one valid JSON object matching this structure:
+3. Include a substantial, diverse resource library: aim for 4-6 useful resources in EACH applicable category (free-website, youtube, official-docs, free-course, practice, coding-platform, interview-prep); aim for at least 25 total resources when credible sources exist.
+4. Do not leave an applicable category empty. If a category genuinely has no relevant source for this role, explain that in the roadmap rather than inventing a link.
+5. Prefer official documentation, reputable university/open course materials, established learning platforms, reputable tutorial channels, hands-on practice sites, and role-relevant interview preparation.
+6. Include beginner, intermediate, and advanced resources where appropriate. Avoid repeating the same provider or linking to generic homepages when a relevant topic page exists.
+7. Include real, canonical learning resources. Never invent URLs; only return URLs you know are real and relevant.
+8. Distinguish free and paid optional resources accurately. Mark a resource free only when its core learning content is genuinely available without payment.
+9. Use ONLY these exact resource type values: free-website, youtube, official-docs, free-course, practice, coding-platform, interview-prep, paid-optional.
+10. Return one valid JSON object matching this structure:
 
 {
   "targetRole": "${targetRole}",
@@ -869,41 +874,79 @@ Rules:
         });
       }
 
-      // Resources
+      // Resources: keep all safe, relevant URLs. External sites may block automated
+      // HEAD requests or respond slowly, so reachability checks must not silently
+      // remove otherwise useful learning resources.
+      const allowedResourceTypes = new Set([
+        'free-website',
+        'youtube',
+        'official-docs',
+        'free-course',
+        'practice',
+        'coding-platform',
+        'interview-prep',
+        'paid-optional',
+      ]);
+
       const rawResources = Array.isArray(parsed.resources)
         ? parsed.resources
         : [];
 
       const candidateResources = rawResources
         .filter((item) =>
-          isSafeHttpUrl(
-            (item as Record<string, unknown>)?.url,
-          ),
+          isSafeHttpUrl((item as Record<string, unknown>)?.url),
         )
-        .slice(0, 20)
+        .slice(0, 40)
         .map((item) => {
           const resource = item as Record<string, unknown>;
+          const rawType = sanitizeText(resource.type, 40).toLowerCase();
+          const type = allowedResourceTypes.has(rawType)
+            ? rawType
+            : 'free-website';
 
           return {
-            title: sanitizeText(resource.title, 140),
+            title: sanitizeText(resource.title, 140) || 'Learning resource',
             url: String(resource.url).trim(),
-            provider: sanitizeText(resource.provider, 80),
-            type:
-              sanitizeText(resource.type, 40) ||
-              'free-website',
-            isFree: Boolean(resource.isFree),
+            provider: sanitizeText(resource.provider, 80) || 'Learning provider',
+            type,
+            isFree: type === 'paid-optional' ? false : Boolean(resource.isFree),
             summary: sanitizeText(resource.summary, 300),
           };
         });
 
-      // Check URLs concurrently with short individual timeouts.
-      const resourceChecks = await verifyUrls(
-        candidateResources.map((r) => r.url),
-      );
+      // Google Search grounding results are additional real sources. Merge them
+      // into the resource list instead of collecting and then discarding them.
+      const groundedResources = groundedSources.map((source) => {
+        const textToClassify = `${source.title} ${source.url}`.toLowerCase();
+        let type = 'free-website';
+        if (/youtube\\.com|youtu\\.be/.test(textToClassify)) type = 'youtube';
+        else if (/docs\\.|documentation|developer\\./.test(textToClassify)) type = 'official-docs';
+        else if (/course|coursera|edx|nptel|freecodecamp|khanacademy/.test(textToClassify)) type = 'free-course';
+        else if (/leetcode|hackerrank|codewars|exercism|practice/.test(textToClassify)) type = 'practice';
+        else if (/interview/.test(textToClassify)) type = 'interview-prep';
 
-      const safeResources = candidateResources.filter(
-        (_, idx) => resourceChecks[idx],
-      );
+        return {
+          title: source.title,
+          url: source.url,
+          provider: (() => {
+            try { return new URL(source.url).hostname.replace(/^www\\./, ''); }
+            catch { return 'Web source'; }
+          })(),
+          type,
+          isFree: true,
+          summary: 'Additional source found through web search. Review the page for the relevant lessons and materials.',
+        };
+      });
+
+      const seenResourceUrls = new Set<string>();
+      const safeResources = [...candidateResources, ...groundedResources]
+        .filter((resource) => {
+          const normalizedUrl = resource.url.replace(/\\/$/, '').toLowerCase();
+          if (seenResourceUrls.has(normalizedUrl)) return false;
+          seenResourceUrls.add(normalizedUrl);
+          return true;
+        })
+        .slice(0, 40);
 
       // Stages
       const rawStages = Array.isArray(parsed.stages)
