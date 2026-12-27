@@ -750,12 +750,14 @@ Rules:
 2. Put Beginner skills into revisionSkills or refresher stages.
 3. Include a substantial, diverse resource library: aim for 4-6 useful resources in EACH applicable category (free-website, youtube, official-docs, free-course, practice, coding-platform, interview-prep); aim for at least 25 total resources when credible sources exist.
 4. Do not leave an applicable category empty. If a category genuinely has no relevant source for this role, explain that in the roadmap rather than inventing a link.
-5. Prefer official documentation, reputable university/open course materials, established learning platforms, reputable tutorial channels, hands-on practice sites, and role-relevant interview preparation.
-6. Include beginner, intermediate, and advanced resources where appropriate. Avoid repeating the same provider or linking to generic homepages when a relevant topic page exists.
-7. Include real, canonical learning resources. Never invent URLs; only return URLs you know are real and relevant.
-8. Distinguish free and paid optional resources accurately. Mark a resource free only when its core learning content is genuinely available without payment.
-9. Use ONLY these exact resource type values: free-website, youtube, official-docs, free-course, practice, coding-platform, interview-prep, paid-optional.
-10. Return one valid JSON object matching this structure:
+5. For the youtube category, actively search YouTube itself for role-relevant tutorials. Return actual YouTube video URLs (https://www.youtube.com/watch?v=VIDEO_ID) or playlists (https://www.youtube.com/playlist?list=PLAYLIST_ID), not blog posts, course websites, channel homepages, or generic YouTube search pages. Aim for 4-6 videos/playlists covering different skills and beginner-to-advanced levels.
+6. YouTube resources MUST have a youtube.com or youtu.be URL. Never label a non-YouTube website as type "youtube". Use the actual video or playlist title and creator/channel as provider.
+7. Prefer official documentation, reputable university/open course materials, established learning platforms, hands-on practice sites, and role-relevant interview preparation for the other categories.
+8. Include beginner, intermediate, and advanced resources where appropriate. Avoid repeating the same provider or linking to generic homepages when a relevant topic page exists.
+9. Include real, canonical learning resources. Never invent URLs; only return URLs you know are real and relevant.
+10. Distinguish free and paid optional resources accurately. Mark a resource free only when its core learning content is genuinely available without payment.
+11. Use ONLY these exact resource type values: free-website, youtube, official-docs, free-course, practice, coding-platform, interview-prep, paid-optional.
+12. Return one valid JSON object matching this structure:
 
 {
   "targetRole": "${targetRole}",
@@ -893,21 +895,35 @@ Rules:
         : [];
 
       const candidateResources = rawResources
-        .filter((item) =>
-          isSafeHttpUrl((item as Record<string, unknown>)?.url),
-        )
+        .filter((item) => {
+          const resource = item as Record<string, unknown>;
+          if (!isSafeHttpUrl(resource?.url)) return false;
+          const url = String(resource.url).trim();
+          const isYouTubeUrl = /(^|\\.)((www|m)\\.)?(youtube\\.com|youtu\\.be)(\\/|$)/i.test(
+            (() => { try { return new URL(url).hostname; } catch { return ''; } })(),
+          );
+          const requestedType = sanitizeText(resource.type, 40).toLowerCase();
+          // Never let a non-YouTube URL appear in the YouTube filter.
+          if (requestedType === 'youtube' && !isYouTubeUrl) return false;
+          return true;
+        })
         .slice(0, 40)
         .map((item) => {
           const resource = item as Record<string, unknown>;
+          const url = String(resource.url).trim();
+          const host = (() => { try { return new URL(url).hostname.toLowerCase(); } catch { return ''; } })();
+          const isYouTubeUrl = /(^|\\.)((www|m)\\.)?(youtube\\.com|youtu\\.be)$/.test(host);
           const rawType = sanitizeText(resource.type, 40).toLowerCase();
-          const type = allowedResourceTypes.has(rawType)
-            ? rawType
-            : 'free-website';
+          const type = isYouTubeUrl
+            ? 'youtube'
+            : allowedResourceTypes.has(rawType) && rawType !== 'youtube'
+              ? rawType
+              : 'free-website';
 
           return {
             title: sanitizeText(resource.title, 140) || 'Learning resource',
-            url: String(resource.url).trim(),
-            provider: sanitizeText(resource.provider, 80) || 'Learning provider',
+            url,
+            provider: sanitizeText(resource.provider, 80) || (isYouTubeUrl ? 'YouTube' : 'Learning provider'),
             type,
             isFree: type === 'paid-optional' ? false : Boolean(resource.isFree),
             summary: sanitizeText(resource.summary, 300),
@@ -919,7 +935,8 @@ Rules:
       const groundedResources = groundedSources.map((source) => {
         const textToClassify = `${source.title} ${source.url}`.toLowerCase();
         let type = 'free-website';
-        if (/youtube\\.com|youtu\\.be/.test(textToClassify)) type = 'youtube';
+        const sourceHost = (() => { try { return new URL(source.url).hostname.toLowerCase(); } catch { return ''; } })();
+        if (/(^|\\.)((www|m)\\.)?(youtube\\.com|youtu\\.be)$/.test(sourceHost)) type = 'youtube';
         else if (/docs\\.|documentation|developer\\./.test(textToClassify)) type = 'official-docs';
         else if (/course|coursera|edx|nptel|freecodecamp|khanacademy/.test(textToClassify)) type = 'free-course';
         else if (/leetcode|hackerrank|codewars|exercism|practice/.test(textToClassify)) type = 'practice';
