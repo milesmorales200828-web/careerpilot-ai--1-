@@ -739,6 +739,63 @@ ${context}`,
       return res.json(cached);
     }
 
+    // Start YouTube lookup before Gemini generation so both requests run in parallel.
+    const youtubeResourcesPromise = (async (): Promise<Array<Record<string, unknown>>> => {
+      const youtubeResources: Array<Record<string, unknown>> = [];
+      const youtubeApiKey = process.env.YOUTUBE_API_KEY?.trim();
+      if (!youtubeApiKey) {
+        console.warn('YOUTUBE_API_KEY is not configured; skipping direct YouTube video search.');
+        return youtubeResources;
+      }
+
+      try {
+        const youtubeParams = new URLSearchParams({
+          part: 'snippet',
+          type: 'video',
+          maxResults: '6',
+          q: `${targetRole} tutorial course beginner`,
+          relevanceLanguage: 'en',
+          safeSearch: 'strict',
+          videoEmbeddable: 'true',
+          key: youtubeApiKey,
+        });
+        const youtubeResponse = await fetch(
+          `https://www.googleapis.com/youtube/v3/search?${youtubeParams.toString()}`,
+          { signal: AbortSignal.timeout(4000) },
+        );
+        if (!youtubeResponse.ok) {
+          const details = await youtubeResponse.text();
+          console.warn('YouTube Data API request failed:', youtubeResponse.status, details.slice(0, 500));
+          return youtubeResources;
+        }
+
+        const youtubeData = await youtubeResponse.json() as {
+          items?: Array<{
+            id?: { videoId?: string };
+            snippet?: { title?: string; channelTitle?: string; description?: string };
+          }>;
+        };
+        for (const video of youtubeData.items || []) {
+          const videoId = video.id?.videoId;
+          if (!videoId) continue;
+          youtubeResources.push({
+            title: sanitizeText(video.snippet?.title, 140) || 'YouTube tutorial',
+            url: `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
+            provider: sanitizeText(video.snippet?.channelTitle, 80) || 'YouTube',
+            type: 'youtube',
+            isFree: true,
+            summary: sanitizeText(video.snippet?.description, 300) || 'Video tutorial from YouTube.',
+          });
+        }
+      } catch (youtubeError) {
+        console.warn(
+          'YouTube Data API could not be reached:',
+          youtubeError instanceof Error ? youtubeError.message : String(youtubeError),
+        );
+      }
+      return youtubeResources;
+    })();
+
     try {
       const roadmapPrompt = `Create a personalized learning roadmap for becoming a "${targetRole}".
 
@@ -876,55 +933,8 @@ Rules:
         });
       }
 
-      // Fetch actual YouTube videos for this role using YouTube Data API v3.
-      // This is separate from Gemini/Google Search grounding, which may return other websites.
-      const youtubeResources: Array<Record<string, unknown>> = [];
-      const youtubeApiKey = process.env.YOUTUBE_API_KEY?.trim();
-      if (youtubeApiKey) {
-        try {
-          const youtubeParams = new URLSearchParams({
-            part: 'snippet',
-            type: 'video',
-            maxResults: '6',
-            q: `${targetRole} tutorial course beginner`,
-            relevanceLanguage: 'en',
-            safeSearch: 'strict',
-            videoEmbeddable: 'true',
-            key: youtubeApiKey,
-          });
-          const youtubeResponse = await fetch(
-            `https://www.googleapis.com/youtube/v3/search?${youtubeParams.toString()}`,
-            { signal: AbortSignal.timeout(10000) },
-          );
-          if (!youtubeResponse.ok) {
-            const details = await youtubeResponse.text();
-            console.warn('YouTube Data API request failed:', youtubeResponse.status, details.slice(0, 500));
-          } else {
-            const youtubeData = await youtubeResponse.json() as {
-              items?: Array<{
-                id?: { videoId?: string };
-                snippet?: { title?: string; channelTitle?: string; description?: string };
-              }>;
-            };
-            for (const video of youtubeData.items || []) {
-              const videoId = video.id?.videoId;
-              if (!videoId) continue;
-              youtubeResources.push({
-                title: sanitizeText(video.snippet?.title, 140) || 'YouTube tutorial',
-                url: `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
-                provider: sanitizeText(video.snippet?.channelTitle, 80) || 'YouTube',
-                type: 'youtube',
-                isFree: true,
-                summary: sanitizeText(video.snippet?.description, 300) || 'Video tutorial from YouTube.',
-              });
-            }
-          }
-        } catch (youtubeError) {
-          console.warn('YouTube Data API could not be reached:', getErrorMessage(youtubeError));
-        }
-      } else {
-        console.warn('YOUTUBE_API_KEY is not configured; skipping direct YouTube video search.');
-      }
+      // Gemini has finished; collect the YouTube results started in parallel above.
+      const youtubeResources = await youtubeResourcesPromise;
 
       // Resources: keep all safe, relevant URLs. External sites may block automated
       // HEAD requests or respond slowly, so reachability checks must not silently
@@ -1102,26 +1112,9 @@ Rules:
           };
         });
 
-      const interviewUrlChecks = await verifyUrls(
-        interviewCandidates
-          .filter((iv) => Boolean(iv.resourceUrl))
-          .map((iv) => iv.resourceUrl as string),
-      );
-
-      let checkIndex = 0;
-
-      const safeInterview = interviewCandidates.map((iv) => {
-        if (!iv.resourceUrl) {
-          return iv;
-        }
-
-        const isReachable = interviewUrlChecks[checkIndex++];
-        
-        return {
-          ...iv,
-          resourceUrl: isReachable ? iv.resourceUrl : undefined,
-        };
-      });
+      // Validate URL syntax/safety without probing external sites; reachability checks
+      // added latency and many legitimate learning sites reject automated HEAD requests.
+      const safeInterview = interviewCandidates;
 
       // Weekly schedule
       const rawSchedule = Array.isArray(parsed.weeklySchedule)
