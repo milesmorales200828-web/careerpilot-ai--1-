@@ -735,7 +735,7 @@ ${context}`,
     const context = formatProfileContext(profile);
 
     const cacheKey =
-      `roadmap:v3:${targetRole.toLowerCase()}:${context}`;
+      `roadmap:v4:${targetRole.toLowerCase()}:${context}`;
 
     const cached = getCached<{ roadmap: unknown }>(cacheKey);
 
