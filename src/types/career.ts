@@ -163,5 +163,4 @@ export type AppSection =
   | 'search'
   | 'gap'
   | 'resources'
-  | 'classroom'
   | 'assistant';

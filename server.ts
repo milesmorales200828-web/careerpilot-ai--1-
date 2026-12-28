@@ -96,6 +96,7 @@ function sanitizeText(val: unknown, maxLen = 1000): string {
     .slice(0, maxLen);
 }
 
+
 function isSafeHttpUrl(urlStr: unknown): urlStr is string {
   if (typeof urlStr !== 'string') return false;
 
@@ -669,7 +670,7 @@ ${context}`,
           industry: sanitizeText(r.industry, 80) || 'General Industry',
           description: sanitizeText(r.description, 1500) || `Role overview for ${queryTitle}.`,
           responsibilities: Array.isArray(r.responsibilities)
-            ? r.responsibilities.slice(0, 8).map((x) => sanitizeText(x, 240)) : [],
+            ? r.responsibilities.slice(0, 8).map((x) => sanitizeText(x, 500)) : [],
           requiredQualifications: Array.isArray(r.requiredQualifications)
             ? r.requiredQualifications.slice(0, 8).map((x) => sanitizeText(x, 240)) : [],
           requiredTechnicalSkills: Array.isArray(r.requiredTechnicalSkills)
@@ -708,112 +709,6 @@ ${context}`,
     }
   });
 
-  // MODULE 5: AI Classroom lesson generation
-  app.post('/api/ai/classroom/lesson', async (req, res) => {
-    const ai = getGeminiClient();
-    if (!ai) {
-      return res.status(500).json({ error: 'GEMINI_API_KEY is not configured.' });
-    }
-
-    const role = sanitizeText(req.body?.role, 120);
-    const topic = sanitizeText(req.body?.topic, 160);
-    const level = ['Beginner', 'Intermediate', 'Advanced'].includes(req.body?.level)
-      ? req.body.level
-      : 'Beginner';
-
-    if (role.length < 2 || topic.length < 2) {
-      return res.status(400).json({ error: 'Please provide a career role and lesson topic.' });
-    }
-
-    const profile = (req.body?.profile || {}) as ProfileInput;
-    const context = formatProfileContext(profile);
-    const cacheKey = `classroom:v1:${role.toLowerCase()}:${topic.toLowerCase()}:${level}`;
-    const cached = getCached<{ lesson: unknown }>(cacheKey);
-    if (cached) return res.json(cached);
-
-    try {
-      const prompt = `Create a clear, accurate teaching lesson for a learner preparing for the career role: ${role}.
-Topic: ${topic}
-Level: ${level}
-Learner context:
-${context}
-
-Use Google Search grounding to research the topic. Prefer official documentation, reputable educational institutions and established technical references. Do not invent sources or URLs. Explain concepts in original wording and match the learner's level.
-
-Return ONLY one valid JSON object with this structure:
-{
- "title":"Lesson title",
- "summary":"Short overview",
- "objectives":["objective 1","objective 2","objective 3"],
- "slides":[
-  {"title":"Slide heading","keyPoint":"One-sentence takeaway","explanation":"Detailed but accessible explanation in 3-5 sentences, with an example where useful.","visualIdea":"A diagram or animation concept that could illustrate the idea."}
- ],
- "quiz":[
-  {"question":"Concept-check question","options":["A","B","C","D"],"answerIndex":0,"explanation":"Why the correct answer is right."}
- ]
-}
-Create 5 to 7 slides and exactly 4 multiple-choice quiz questions. Each question must have exactly 4 options and a valid answerIndex from 0 to 3. Ensure factual accuracy; do not claim uncertain information is verified.`;
-
-      const response = await ai.models.generateContent({
-        model: MODEL_TEXT,
-        contents: prompt,
-        config: {
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          systemInstruction: 'You are an expert, patient technical educator. Teach accurately, use simple explanations and practical examples, and never fabricate citations.',
-          tools: [{ googleSearch: {} }],
-        },
-      });
-
-      const raw = JSON.parse(extractJsonBlock(response.text || '{}')) as Record<string, unknown>;
-      const slides = Array.isArray(raw.slides) ? raw.slides.slice(0, 7).map((slide, index) => {
-        const item = (slide || {}) as Record<string, unknown>;
-        return {
-          title: sanitizeText(item.title, 140) || `Lesson part ${index + 1}`,
-          keyPoint: sanitizeText(item.keyPoint, 300),
-          explanation: sanitizeText(item.explanation, 1600),
-          visualIdea: sanitizeText(item.visualIdea, 500),
-        };
-      }) : [];
-      const quiz = Array.isArray(raw.quiz) ? raw.quiz.slice(0, 4).map((question) => {
-        const item = (question || {}) as Record<string, unknown>;
-        const options = Array.isArray(item.options) ? item.options.slice(0, 4).map((option) => sanitizeText(option, 300)) : [];
-        const answerIndex = Number(item.answerIndex);
-        return {
-          question: sanitizeText(item.question, 400),
-          options,
-          answerIndex: Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < options.length ? answerIndex : 0,
-          explanation: sanitizeText(item.explanation, 700),
-        };
-      }).filter(q => q.question && q.options.length === 4) : [];
-
-      if (slides.length < 3 || quiz.length < 3) {
-        return res.status(422).json({ error: 'The AI could not create a complete lesson. Please try again.' });
-      }
-
-      const groundingChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-      const sources = groundingChunks.map(chunk => ({
-        title: sanitizeText(chunk?.web?.title, 140) || 'Reference',
-        url: chunk?.web?.uri || '',
-      })).filter(source => isSafeHttpUrl(source.url)).slice(0, 8);
-
-      const payload = {
-        lesson: {
-          title: sanitizeText(raw.title, 160) || topic,
-          summary: sanitizeText(raw.summary, 900),
-          objectives: Array.isArray(raw.objectives) ? raw.objectives.slice(0, 5).map(x => sanitizeText(x, 240)).filter(Boolean) : [],
-          slides,
-          quiz,
-          sources,
-        },
-      };
-      setCached(cacheKey, payload);
-      return res.json(payload);
-    } catch (err) {
-      console.error('Classroom lesson generation failed:', getErrorMessage(err));
-      return handleGeminiError(res, err);
-    }
-  });
-
   // MODULE 6: Personalized Learning Roadmap
   app.post('/api/ai/roadmap', async (req, res) => {
     const ai = getGeminiClient();
@@ -836,13 +731,70 @@ Create 5 to 7 slides and exactly 4 multiple-choice quiz questions. Each question
     const context = formatProfileContext(profile);
 
     const cacheKey =
-      `roadmap:${targetRole.toLowerCase()}:${context}`;
+      `roadmap:v2:${targetRole.toLowerCase()}:${context}`;
 
     const cached = getCached<{ roadmap: unknown }>(cacheKey);
 
     if (cached) {
       return res.json(cached);
     }
+
+    // Start YouTube lookup before Gemini generation so both requests run in parallel.
+    const youtubeResourcesPromise = (async (): Promise<Array<Record<string, unknown>>> => {
+      const youtubeResources: Array<Record<string, unknown>> = [];
+      const youtubeApiKey = process.env.YOUTUBE_API_KEY?.trim();
+      if (!youtubeApiKey) {
+        console.warn('YOUTUBE_API_KEY is not configured; skipping direct YouTube video search.');
+        return youtubeResources;
+      }
+
+      try {
+        const youtubeParams = new URLSearchParams({
+          part: 'snippet',
+          type: 'video',
+          maxResults: '12',
+          q: `${targetRole} tutorial course beginner`,
+          relevanceLanguage: 'en',
+          safeSearch: 'strict',
+          videoEmbeddable: 'true',
+          key: youtubeApiKey,
+        });
+        const youtubeResponse = await fetch(
+          `https://www.googleapis.com/youtube/v3/search?${youtubeParams.toString()}`,
+          { signal: AbortSignal.timeout(10000) },
+        );
+        if (!youtubeResponse.ok) {
+          const details = await youtubeResponse.text();
+          console.warn('YouTube Data API request failed:', youtubeResponse.status, details.slice(0, 500));
+          return youtubeResources;
+        }
+
+        const youtubeData = await youtubeResponse.json() as {
+          items?: Array<{
+            id?: { videoId?: string };
+            snippet?: { title?: string; channelTitle?: string; description?: string };
+          }>;
+        };
+        for (const video of youtubeData.items || []) {
+          const videoId = video.id?.videoId;
+          if (!videoId) continue;
+          youtubeResources.push({
+            title: sanitizeText(video.snippet?.title, 140) || 'YouTube tutorial',
+            url: `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`,
+            provider: sanitizeText(video.snippet?.channelTitle, 80) || 'YouTube',
+            type: 'youtube',
+            isFree: true,
+            summary: sanitizeText(video.snippet?.description, 300) || 'Video tutorial from YouTube.',
+          });
+        }
+      } catch (youtubeError) {
+        console.warn(
+          'YouTube Data API could not be reached:',
+          youtubeError instanceof Error ? youtubeError.message : String(youtubeError),
+        );
+      }
+      return youtubeResources;
+    })();
 
     try {
       const roadmapPrompt = `Create a personalized learning roadmap for becoming a "${targetRole}".
@@ -853,9 +805,16 @@ ${context}
 Rules:
 1. Skip skills already at Intermediate or Advanced level.
 2. Put Beginner skills into revisionSkills or refresher stages.
-3. Include real, canonical learning resources. Do not invent URLs.
-4. Distinguish free and paid optional resources accurately.
-5. Return one valid JSON object matching this structure:
+3. Include a substantial, diverse resource library: aim for 5-8 useful resources in EACH applicable category (free-website, youtube, official-docs, free-course, practice, coding-platform, interview-prep); aim for 35-50 total resources when credible sources exist. Generate resources across all applicable categories, not just the first few categories. Prioritize topic-specific lesson pages, tutorials, courses, exercises, documentation sections, and interview question sets rather than generic homepages.
+4. Do not leave an applicable category empty. If a category genuinely has no relevant source for this role, explain that in the roadmap rather than inventing a link.
+5. For the youtube category, actively search YouTube itself for role-relevant tutorials. Return actual YouTube video URLs (https://www.youtube.com/watch?v=VIDEO_ID) or playlists (https://www.youtube.com/playlist?list=PLAYLIST_ID), not blog posts, course websites, channel homepages, or generic YouTube search pages. Aim for 8-12 videos/playlists covering different skills and beginner-to-advanced levels. Use multiple distinct creators and avoid duplicate videos.
+6. YouTube resources MUST have a youtube.com or youtu.be URL. Never label a non-YouTube website as type "youtube". Use the actual video or playlist title and creator/channel as provider.
+7. Prefer official documentation, reputable university/open course materials, established learning platforms, hands-on practice sites, and role-relevant interview preparation for the other categories.
+8. Include beginner, intermediate, and advanced resources where appropriate. Avoid repeating the same provider or linking to generic homepages when a relevant topic page exists.
+9. Include real, canonical learning resources. Never invent URLs; only return URLs you know are real and relevant.
+10. Distinguish free and paid optional resources accurately. Mark a resource free only when its core learning content is genuinely available without payment.
+11. Use ONLY these exact resource type values: free-website, youtube, official-docs, free-course, practice, coding-platform, interview-prep, paid-optional.
+12. Return one valid JSON object matching this structure:
 
 {
   "targetRole": "${targetRole}",
@@ -974,41 +933,97 @@ Rules:
         });
       }
 
-      // Resources
+      // Gemini has finished; collect the YouTube results started in parallel above.
+      const youtubeResources = await youtubeResourcesPromise;
+
+      // Resources: keep all safe, relevant URLs. External sites may block automated
+      // HEAD requests or respond slowly, so reachability checks must not silently
+      // remove otherwise useful learning resources.
+      const allowedResourceTypes = new Set([
+        'free-website',
+        'youtube',
+        'official-docs',
+        'free-course',
+        'practice',
+        'coding-platform',
+        'interview-prep',
+        'paid-optional',
+      ]);
+
       const rawResources = Array.isArray(parsed.resources)
         ? parsed.resources
         : [];
 
-      const candidateResources = rawResources
-        .filter((item) =>
-          isSafeHttpUrl(
-            (item as Record<string, unknown>)?.url,
-          ),
-        )
-        .slice(0, 20)
+      const candidateResources = [...rawResources, ...youtubeResources]
+        .filter((item) => {
+          const resource = item as Record<string, unknown>;
+          if (!isSafeHttpUrl(resource?.url)) return false;
+          const url = String(resource.url).trim();
+          const isYouTubeUrl = /(^|\.)((www|m)\.)?(youtube\.com|youtu\.be)(\/|$)/i.test(
+            (() => { try { return new URL(url).hostname; } catch { return ''; } })(),
+          );
+          const requestedType = sanitizeText(resource.type, 40).toLowerCase();
+          // Never let a non-YouTube URL appear in the YouTube filter.
+          if (requestedType === 'youtube' && !isYouTubeUrl) return false;
+          return true;
+        })
+        .slice(0, 60)
         .map((item) => {
           const resource = item as Record<string, unknown>;
+          const url = String(resource.url).trim();
+          const host = (() => { try { return new URL(url).hostname.toLowerCase(); } catch { return ''; } })();
+          const isYouTubeUrl = /(^|\.)((www|m)\.)?(youtube\.com|youtu\.be)$/.test(host);
+          const rawType = sanitizeText(resource.type, 40).toLowerCase();
+          const type = isYouTubeUrl
+            ? 'youtube'
+            : allowedResourceTypes.has(rawType) && rawType !== 'youtube'
+              ? rawType
+              : 'free-website';
 
           return {
-            title: sanitizeText(resource.title, 140),
-            url: String(resource.url).trim(),
-            provider: sanitizeText(resource.provider, 80),
-            type:
-              sanitizeText(resource.type, 40) ||
-              'free-website',
-            isFree: Boolean(resource.isFree),
+            title: sanitizeText(resource.title, 140) || 'Learning resource',
+            url,
+            provider: sanitizeText(resource.provider, 80) || (isYouTubeUrl ? 'YouTube' : 'Learning provider'),
+            type,
+            isFree: type === 'paid-optional' ? false : Boolean(resource.isFree),
             summary: sanitizeText(resource.summary, 300),
           };
         });
 
-      // Check URLs concurrently with short individual timeouts.
-      const resourceChecks = await verifyUrls(
-        candidateResources.map((r) => r.url),
-      );
+      // Google Search grounding results are additional real sources. Merge them
+      // into the resource list instead of collecting and then discarding them.
+      const groundedResources = groundedSources.map((source) => {
+        const textToClassify = `${source.title} ${source.url}`.toLowerCase();
+        let type = 'free-website';
+        const sourceHost = (() => { try { return new URL(source.url).hostname.toLowerCase(); } catch { return ''; } })();
+        if (/(^|\.)((www|m)\.)?(youtube\.com|youtu\.be)$/.test(sourceHost)) type = 'youtube';
+        else if (/docs\.|documentation|developer\./.test(textToClassify)) type = 'official-docs';
+        else if (/course|coursera|edx|nptel|freecodecamp|khanacademy/.test(textToClassify)) type = 'free-course';
+        else if (/leetcode|hackerrank|codewars|exercism|practice/.test(textToClassify)) type = 'practice';
+        else if (/interview/.test(textToClassify)) type = 'interview-prep';
 
-      const safeResources = candidateResources.filter(
-        (_, idx) => resourceChecks[idx],
-      );
+        return {
+          title: source.title,
+          url: source.url,
+          provider: (() => {
+            try { return new URL(source.url).hostname.replace(/^www\./, ''); }
+            catch { return 'Web source'; }
+          })(),
+          type,
+          isFree: true,
+          summary: 'Additional source found through web search. Review the page for the relevant lessons and materials.',
+        };
+      });
+
+      const seenResourceUrls = new Set<string>();
+      const safeResources = [...candidateResources, ...groundedResources]
+        .filter((resource) => {
+          const normalizedUrl = resource.url.replace(/\/$/, '').toLowerCase();
+          if (seenResourceUrls.has(normalizedUrl)) return false;
+          seenResourceUrls.add(normalizedUrl);
+          return true;
+        })
+        .slice(0, 60);
 
       // Stages
       const rawStages = Array.isArray(parsed.stages)
@@ -1097,26 +1112,9 @@ Rules:
           };
         });
 
-      const interviewUrlChecks = await verifyUrls(
-        interviewCandidates
-          .filter((iv) => Boolean(iv.resourceUrl))
-          .map((iv) => iv.resourceUrl as string),
-      );
-
-      let checkIndex = 0;
-
-      const safeInterview = interviewCandidates.map((iv) => {
-        if (!iv.resourceUrl) {
-          return iv;
-        }
-
-        const isReachable = interviewUrlChecks[checkIndex++];
-        
-        return {
-          ...iv,
-          resourceUrl: isReachable ? iv.resourceUrl : undefined,
-        };
-      });
+      // Validate URL syntax/safety without probing external sites; reachability checks
+      // added latency and many legitimate learning sites reject automated HEAD requests.
+      const safeInterview = interviewCandidates;
 
       // Weekly schedule
       const rawSchedule = Array.isArray(parsed.weeklySchedule)

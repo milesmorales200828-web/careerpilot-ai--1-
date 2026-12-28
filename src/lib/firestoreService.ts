@@ -483,6 +483,7 @@ export async function clearChatMessages(userId: string): Promise<void> {
   }
 }
 
+
 export async function deleteAllUserData(userId: string): Promise<void> {
   const subcollections = ['savedJobs', 'roadmaps', 'searches', 'chatMessages'];
   try {

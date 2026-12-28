@@ -288,6 +288,59 @@ service cloud.firestore {
         allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(searchId);
       }
 
+
+      match /classroomProgress/{progressId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(progressId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(progressId) &&
+          incoming().keys().hasAll([
+            'id', 'userId', 'role', 'topic', 'lessonTitle', 'currentSlide',
+            'totalSlides', 'completed', 'quizScore', 'quizTotal', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'id', 'userId', 'role', 'topic', 'lessonTitle', 'currentSlide',
+            'totalSlides', 'completed', 'quizScore', 'quizTotal', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().id == progressId &&
+          incoming().userId == userId &&
+          isBoundedString(incoming().role, 2, 120) &&
+          isBoundedString(incoming().topic, 2, 160) &&
+          isBoundedString(incoming().lessonTitle, 1, 200) &&
+          incoming().currentSlide is number && incoming().currentSlide >= 0 && incoming().currentSlide <= 100 &&
+          incoming().totalSlides is number && incoming().totalSlides >= 1 && incoming().totalSlides <= 100 &&
+          incoming().completed is bool &&
+          incoming().quizScore is number && incoming().quizScore >= 0 && incoming().quizScore <= 100 &&
+          incoming().quizTotal is number && incoming().quizTotal >= 0 && incoming().quizTotal <= 100 &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(progressId) &&
+          incoming().id == progressId &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'role', 'topic', 'lessonTitle', 'currentSlide', 'totalSlides',
+            'completed', 'quizScore', 'quizTotal', 'updatedAt'
+          ]) &&
+          isBoundedString(incoming().role, 2, 120) &&
+          isBoundedString(incoming().topic, 2, 160) &&
+          isBoundedString(incoming().lessonTitle, 1, 200) &&
+          incoming().currentSlide is number && incoming().currentSlide >= 0 && incoming().currentSlide <= 100 &&
+          incoming().totalSlides is number && incoming().totalSlides >= 1 && incoming().totalSlides <= 100 &&
+          incoming().completed is bool &&
+          incoming().quizScore is number && incoming().quizScore >= 0 && incoming().quizScore <= 100 &&
+          incoming().quizTotal is number && incoming().quizTotal >= 0 && incoming().quizTotal <= 100;
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(progressId);
+      }
+
       match /chatMessages/{messageId} {
         allow get: if isOwner(userId) && isValidId(userId) && isValidId(messageId);
         allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
