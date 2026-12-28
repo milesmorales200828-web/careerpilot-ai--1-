@@ -712,10 +712,12 @@ ${context}`,
   // MODULE 6: Personalized Learning Roadmap
   app.post('/api/ai/roadmap', async (req, res) => {
     const openAiApiKey = process.env.OPENAI_API_KEY?.trim();
+    const groqApiKey = process.env.GROQ_API_KEY?.trim();
+    const geminiClient = getGeminiClient();
 
-    if (!openAiApiKey) {
+    if (!openAiApiKey && !groqApiKey && !geminiClient) {
       return res.status(500).json({
-        error: 'OPENAI_API_KEY is not configured. Add it to your server environment variables.',
+        error: 'No AI provider is configured. Add OPENAI_API_KEY, GROQ_API_KEY, or GEMINI_API_KEY in Vercel.',
       });
     }
 
@@ -873,51 +875,107 @@ Rules:
       let outputText = '';
       let groundedSources: Array<{ title: string; url: string }> = [];
 
-      const openAiResponse = await fetch('https://api.openai.com/v1/responses', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${openAiApiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: process.env.OPENAI_MODEL?.trim() || 'gpt-4.1-mini',
-          instructions: 'You are CareerPilot AI, an expert learning-roadmap planner. Generate a practical, personalized roadmap quickly using your existing knowledge. Do not browse or use tools. Never invent URLs; use only well-known canonical learning-resource URLs. Return only valid JSON matching the requested structure.',
-          input: roadmapPrompt,
-          text: { format: { type: 'json_object' } },
-        }),
-        signal: AbortSignal.timeout(30000),
-      });
+      let outputText = '';
+      let groundedSources: Array<{ title: string; url: string }> = [];
+      let lastProviderError = '';
 
-      if (openAiResponse.ok) {
-        const openAiData = await openAiResponse.json() as {
-          output?: Array<{
-            type?: string;
-            content?: Array<{
-              type?: string;
-              text?: string;
-              annotations?: Array<{ type?: string; url?: string; title?: string }>;
-            }>;
-          }>;
-        };
-        const outputMessage = (openAiData.output || []).find((item) => item.type === 'message');
-        outputText = outputMessage?.content?.find((part) => part.type === 'output_text')?.text || '';
-        groundedSources = (outputMessage?.content || [])
-          .flatMap((part) => part.annotations || [])
-          .filter((annotation) => annotation.type === 'url_citation' && isSafeHttpUrl(annotation.url))
-          .map((annotation) => ({
-            title: sanitizeText(annotation.title, 140) || 'Verified Web Source',
-            url: annotation.url as string,
-          }));
-      } else {
-        const details = await openAiResponse.text();
-        console.error('OpenAI roadmap request failed:', openAiResponse.status, details.slice(0, 800));
+      // Provider order: OpenAI first, then Groq for fast fallback, then Gemini.
+      if (openAiApiKey) {
+        try {
+          const openAiResponse = await fetch('https://api.openai.com/v1/responses', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${openAiApiKey}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              model: process.env.OPENAI_MODEL?.trim() || 'gpt-4.1-mini',
+              instructions: 'You are CareerPilot AI, an expert learning-roadmap planner. Generate a practical, personalized roadmap quickly using your existing knowledge. Do not browse or use tools. Never invent URLs; use only well-known canonical learning-resource URLs. Return only valid JSON matching the requested structure.',
+              input: roadmapPrompt,
+              text: { format: { type: 'json_object' } },
+            }),
+            signal: AbortSignal.timeout(25000),
+          });
 
-        // Automatically use the already-configured Gemini provider if OpenAI is
-        // rate-limited, out of quota, or temporarily unavailable.
-        const gemini = getGeminiClient();
-        if (gemini && (openAiResponse.status === 429 || openAiResponse.status >= 500)) {
-          console.warn('OpenAI unavailable; falling back to Gemini for roadmap generation.');
-          const fallbackResponse = await generateWithRetry(gemini, {
+          if (openAiResponse.ok) {
+            const openAiData = await openAiResponse.json() as {
+              output?: Array<{
+                type?: string;
+                content?: Array<{
+                  type?: string;
+                  text?: string;
+                  annotations?: Array<{ type?: string; url?: string; title?: string }>;
+                }>;
+              }>;
+            };
+            const outputMessage = (openAiData.output || []).find((item) => item.type === 'message');
+            outputText = outputMessage?.content?.find((part) => part.type === 'output_text')?.text || '';
+            groundedSources = (outputMessage?.content || [])
+              .flatMap((part) => part.annotations || [])
+              .filter((annotation) => annotation.type === 'url_citation' && isSafeHttpUrl(annotation.url))
+              .map((annotation) => ({
+                title: sanitizeText(annotation.title, 140) || 'Verified Web Source',
+                url: annotation.url as string,
+              }));
+            if (!outputText) lastProviderError = 'OpenAI returned an empty response.';
+          } else {
+            const details = await openAiResponse.text();
+            lastProviderError = `OpenAI HTTP ${openAiResponse.status}: ${details.slice(0, 300)}`;
+            console.warn('OpenAI roadmap request failed:', lastProviderError);
+          }
+        } catch (error) {
+          lastProviderError = error instanceof Error ? error.message : String(error);
+          console.warn('OpenAI roadmap request failed:', lastProviderError);
+        }
+      }
+
+      // Groq uses an OpenAI-compatible chat-completions endpoint and JSON mode.
+      if (!outputText && groqApiKey) {
+        try {
+          console.warn('Using Groq for roadmap generation after OpenAI was unavailable.');
+          const groqResponse = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${groqApiKey}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              model: process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile',
+              messages: [
+                {
+                  role: 'system',
+                  content: 'You are CareerPilot AI, an expert learning-roadmap planner. Generate a practical, personalized roadmap quickly. Do not browse or use tools. Never invent URLs; use only well-known canonical learning-resource URLs. Return only a valid JSON object matching the requested structure.',
+                },
+                { role: 'user', content: roadmapPrompt },
+              ],
+              response_format: { type: 'json_object' },
+              temperature: 0.3,
+              max_tokens: 7000,
+            }),
+            signal: AbortSignal.timeout(20000),
+          });
+
+          if (!groqResponse.ok) {
+            const details = await groqResponse.text();
+            throw new Error(`Groq HTTP ${groqResponse.status}: ${details.slice(0, 300)}`);
+          }
+
+          const groqData = await groqResponse.json() as {
+            choices?: Array<{ message?: { content?: string | null } }>;
+          };
+          outputText = groqData.choices?.[0]?.message?.content || '';
+          if (!outputText) throw new Error('Groq returned an empty response.');
+        } catch (error) {
+          lastProviderError = error instanceof Error ? error.message : String(error);
+          console.warn('Groq roadmap fallback failed:', lastProviderError);
+        }
+      }
+
+      // Gemini is the final provider fallback.
+      if (!outputText && geminiClient) {
+        try {
+          console.warn('Using Gemini for roadmap generation after OpenAI/Groq were unavailable.');
+          const fallbackResponse = await generateWithRetry(geminiClient, {
             contents: `${roadmapPrompt}
 
 Return only valid JSON. Do not use tools or web search.`,
@@ -928,19 +986,18 @@ Return only valid JSON. Do not use tools or web search.`,
             },
           });
           outputText = fallbackResponse.text || '';
-        } else if (openAiResponse.status === 429) {
-          return res.status(429).json({
-            error: 'OpenAI usage limit reached and Gemini fallback is not configured. Check OpenAI billing/usage or configure GEMINI_API_KEY.',
-          });
-        } else if (openAiResponse.status === 401 || openAiResponse.status === 403) {
-          return res.status(403).json({
-            error: 'OpenAI API key is invalid or lacks access. Check OPENAI_API_KEY.',
-          });
-        } else {
-          return res.status(502).json({
-            error: 'OpenAI could not generate the roadmap and no fallback provider was available.',
-          });
+          if (!outputText) throw new Error('Gemini returned an empty response.');
+        } catch (error) {
+          lastProviderError = error instanceof Error ? error.message : String(error);
+          console.warn('Gemini roadmap fallback failed:', lastProviderError);
         }
+      }
+
+      if (!outputText) {
+        return res.status(503).json({
+          error: 'All configured AI providers are unavailable. Check OpenAI, Groq, and Gemini API keys, model access, and quotas.',
+          details: process.env.NODE_ENV === 'development' ? lastProviderError : undefined,
+        });
       }
 
       let parsed: Record<string, unknown>;
