@@ -186,8 +186,13 @@ export async function analyzeJobWithProviders(
   let winner: ProviderResult;
   try {
     winner = await Promise.any(requests);
-  } catch {
-    throw new Error('All configured AI providers failed. Check API keys, model access, quotas, and server logs.');
+  } catch (error) {
+    const reasons = error instanceof AggregateError ? error.errors : [error];
+    const details = reasons.map((reason) =>
+      reason instanceof Error ? reason.message : String(reason),
+    );
+    console.error('Role-analysis provider failures:', details);
+    throw new Error(`All configured AI providers failed: ${details.slice(0, 5).join(' | ')}`);
   } finally {
     // Once a winner exists (or all providers fail), stop any remaining work.
     controller.abort();
