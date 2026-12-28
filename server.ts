@@ -731,7 +731,7 @@ ${context}`,
     const context = formatProfileContext(profile);
 
     const cacheKey =
-      `roadmap:v2:${targetRole.toLowerCase()}:${context}`;
+      `roadmap:v3:${targetRole.toLowerCase()}:${context}`;
 
     const cached = getCached<{ roadmap: unknown }>(cacheKey);
 
@@ -805,13 +805,13 @@ ${context}
 Rules:
 1. Skip skills already at Intermediate or Advanced level.
 2. Put Beginner skills into revisionSkills or refresher stages.
-3. Include a substantial, diverse resource library: aim for 5-8 useful resources in EACH applicable category (free-website, youtube, official-docs, free-course, practice, coding-platform, interview-prep); aim for 35-50 total resources when credible sources exist. Generate resources across all applicable categories, not just the first few categories. Prioritize topic-specific lesson pages, tutorials, courses, exercises, documentation sections, and interview question sets rather than generic homepages.
+3. Generate a concise, useful resource library with 10-18 high-quality resources across relevant categories. Prioritize official documentation, reputable free courses, hands-on practice, and interview preparation. YouTube videos are fetched separately by the YouTube Data API, so do not spend output on YouTube resources.
 4. Do not leave an applicable category empty. If a category genuinely has no relevant source for this role, explain that in the roadmap rather than inventing a link.
-5. For the youtube category, actively search YouTube itself for role-relevant tutorials. Return actual YouTube video URLs (https://www.youtube.com/watch?v=VIDEO_ID) or playlists (https://www.youtube.com/playlist?list=PLAYLIST_ID), not blog posts, course websites, channel homepages, or generic YouTube search pages. Aim for 8-12 videos/playlists covering different skills and beginner-to-advanced levels. Use multiple distinct creators and avoid duplicate videos.
+5. Do not search for YouTube videos. The server fetches real YouTube videos separately through YouTube Data API.
 6. YouTube resources MUST have a youtube.com or youtu.be URL. Never label a non-YouTube website as type "youtube". Use the actual video or playlist title and creator/channel as provider.
 7. Prefer official documentation, reputable university/open course materials, established learning platforms, hands-on practice sites, and role-relevant interview preparation for the other categories.
 8. Include beginner, intermediate, and advanced resources where appropriate. Avoid repeating the same provider or linking to generic homepages when a relevant topic page exists.
-9. Include real, canonical learning resources. Never invent URLs; only return URLs you know are real and relevant.
+9. Use well-known canonical URLs only. Never invent a URL. Prefer official documentation and established learning platforms. If unsure of a URL, omit that resource.
 10. Distinguish free and paid optional resources accurately. Mark a resource free only when its core learning content is genuinely available without payment.
 11. Use ONLY these exact resource type values: free-website, youtube, official-docs, free-course, practice, coding-platform, interview-prep, paid-optional.
 12. Return one valid JSON object matching this structure:
@@ -869,7 +869,7 @@ Rules:
   ]
 }`;
 
-      // OpenAI creates the structured roadmap while its web-search tool finds current sources.
+      // Generate the roadmap directly without web search to reduce latency.
       const openAiResponse = await fetch('https://api.openai.com/v1/responses', {
         method: 'POST',
         headers: {
@@ -878,12 +878,11 @@ Rules:
         },
         body: JSON.stringify({
           model: process.env.OPENAI_MODEL?.trim() || 'gpt-4.1-mini',
-          instructions: 'You are CareerPilot AI, an expert learning-roadmap planner. Use web search to identify real, reputable learning resources. Never invent URLs. Return only valid JSON matching the requested structure.',
+          instructions: 'You are CareerPilot AI, an expert learning-roadmap planner. Generate a practical, personalized roadmap quickly using your existing knowledge. Do not browse or use tools. Never invent URLs; use only well-known canonical learning-resource URLs. Return only valid JSON matching the requested structure.',
           input: roadmapPrompt,
-          tools: [{ type: 'web_search' }],
           text: { format: { type: 'json_object' } },
         }),
-        signal: AbortSignal.timeout(60000),
+        signal: AbortSignal.timeout(30000),
       });
 
       if (!openAiResponse.ok) {
