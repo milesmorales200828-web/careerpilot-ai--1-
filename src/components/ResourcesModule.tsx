@@ -213,6 +213,11 @@ export function ResourcesModule({
                 <h3 className="font-display text-2xl font-semibold text-slate-900 dark:text-white mt-1">
                   {activeRoadmap.targetRole}
                 </h3>
+                {activeRoadmap.aiProvider && (
+                  <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1">
+                    AI provider used: {activeRoadmap.aiProvider}
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center gap-3 shrink-0">
