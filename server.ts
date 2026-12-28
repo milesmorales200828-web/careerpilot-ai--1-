@@ -34,6 +34,14 @@ const MODEL_FALLBACK =
   process.env.GEMINI_FALLBACK_MODEL?.trim() || 'gemini-3.5-flash-lite';
 const MODEL_PUBLIC_FALLBACK = 'gemini-3.8-flash';
 
+// Always use OpenRouter's free-model router unless an explicitly free model is configured.
+function getOpenRouterModel(): string {
+  const configured = process.env.OPENROUTER_MODEL?.trim();
+  return configured === 'openrouter/free' || configured?.endsWith(':free')
+    ? configured
+    : 'openrouter/free';
+}
+
 // API key resolution
 function resolveApiKey(): string | null {
   const candidates = [
@@ -952,7 +960,7 @@ Rules:
               'X-Title': 'CareerPilot AI',
             },
             body: JSON.stringify({
-              model: process.env.OPENROUTER_MODEL?.trim() || 'openai/gpt-4.1-mini',
+              model: getOpenRouterModel(),
               messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: roadmapPrompt }],
               response_format: { type: 'json_object' },
               temperature: 0.3,
