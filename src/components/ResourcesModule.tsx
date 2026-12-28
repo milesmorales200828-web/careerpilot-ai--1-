@@ -115,7 +115,7 @@ export function ResourcesModule({
           RESOURCES — Personalized Learning Roadmap
         </h2>
         <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-          Which job do you want to prepare for? We read your existing skills, skip subjects you already know, and verify current learning links via web search.
+          Which job do you want to prepare for? Choose a suggested career or type any custom role. AI builds the roadmap while YouTube videos load in parallel.
         </p>
       </div>
 
@@ -139,7 +139,7 @@ export function ResourcesModule({
             className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-            <span>{loading ? 'Searching & Building Roadmap...' : 'Generate Personalized Roadmap'}</span>
+            <span>{loading ? 'Building Fast Roadmap...' : 'Generate Personalized Roadmap'}</span>
           </button>
         </div>
 
@@ -355,7 +355,7 @@ export function ResourcesModule({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h4 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-                  Verified Free Learning Resources
+                  Free Learning Resources
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Prioritizing free websites, YouTube tutorials, official docs, free courses, and practice platforms.
@@ -555,7 +555,7 @@ export function ResourcesModule({
           {activeRoadmap.groundedSources.length > 0 && (
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] p-5 space-y-3">
               <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Verified Search Grounding Sources ({activeRoadmap.groundedSources.length})
+                Additional Learning Sources ({activeRoadmap.groundedSources.length})
               </div>
               <div className="flex flex-wrap gap-3">
                 {activeRoadmap.groundedSources.map((src, i) => (
@@ -581,7 +581,7 @@ export function ResourcesModule({
             Generate Your Personalized Career Roadmap
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 max-w-lg mx-auto leading-relaxed">
-            Enter any target role above. CareerPilot AI reads your existing skills, skips subjects you already know, searches for verified free tutorials and documentation, and builds a week-by-week plan.
+            Enter any target role above. CareerPilot AI reads your existing skills, skips subjects you already know, uses AI to build a week-by-week plan and fetches YouTube tutorials in parallel.
           </p>
         </div>
       )}
