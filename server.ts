@@ -870,6 +870,9 @@ Rules:
 }`;
 
       // Generate the roadmap directly without web search to reduce latency.
+      let outputText = '';
+      let groundedSources: Array<{ title: string; url: string }> = [];
+
       const openAiResponse = await fetch('https://api.openai.com/v1/responses', {
         method: 'POST',
         headers: {
@@ -885,39 +888,60 @@ Rules:
         signal: AbortSignal.timeout(30000),
       });
 
-      if (!openAiResponse.ok) {
+      if (openAiResponse.ok) {
+        const openAiData = await openAiResponse.json() as {
+          output?: Array<{
+            type?: string;
+            content?: Array<{
+              type?: string;
+              text?: string;
+              annotations?: Array<{ type?: string; url?: string; title?: string }>;
+            }>;
+          }>;
+        };
+        const outputMessage = (openAiData.output || []).find((item) => item.type === 'message');
+        outputText = outputMessage?.content?.find((part) => part.type === 'output_text')?.text || '';
+        groundedSources = (outputMessage?.content || [])
+          .flatMap((part) => part.annotations || [])
+          .filter((annotation) => annotation.type === 'url_citation' && isSafeHttpUrl(annotation.url))
+          .map((annotation) => ({
+            title: sanitizeText(annotation.title, 140) || 'Verified Web Source',
+            url: annotation.url as string,
+          }));
+      } else {
         const details = await openAiResponse.text();
         console.error('OpenAI roadmap request failed:', openAiResponse.status, details.slice(0, 800));
-        if (openAiResponse.status === 429) {
-          return res.status(429).json({ error: 'OpenAI request limit reached. Please try again shortly.' });
+
+        // Automatically use the already-configured Gemini provider if OpenAI is
+        // rate-limited, out of quota, or temporarily unavailable.
+        const gemini = getGeminiClient();
+        if (gemini && (openAiResponse.status === 429 || openAiResponse.status >= 500)) {
+          console.warn('OpenAI unavailable; falling back to Gemini for roadmap generation.');
+          const fallbackResponse = await generateWithRetry(gemini, {
+            contents: `${roadmapPrompt}
+
+Return only valid JSON. Do not use tools or web search.`,
+            config: {
+              responseMimeType: 'application/json',
+              temperature: 0.3,
+              maxOutputTokens: 8192,
+            },
+          });
+          outputText = fallbackResponse.text || '';
+        } else if (openAiResponse.status === 429) {
+          return res.status(429).json({
+            error: 'OpenAI usage limit reached and Gemini fallback is not configured. Check OpenAI billing/usage or configure GEMINI_API_KEY.',
+          });
+        } else if (openAiResponse.status === 401 || openAiResponse.status === 403) {
+          return res.status(403).json({
+            error: 'OpenAI API key is invalid or lacks access. Check OPENAI_API_KEY.',
+          });
+        } else {
+          return res.status(502).json({
+            error: 'OpenAI could not generate the roadmap and no fallback provider was available.',
+          });
         }
-        if (openAiResponse.status === 401 || openAiResponse.status === 403) {
-          return res.status(403).json({ error: 'OpenAI API key is invalid or does not have access. Check OPENAI_API_KEY.' });
-        }
-        return res.status(502).json({ error: 'OpenAI could not generate the learning roadmap. Please try again.' });
       }
-
-      const openAiData = await openAiResponse.json() as {
-        output?: Array<{
-          type?: string;
-          content?: Array<{
-            type?: string;
-            text?: string;
-            annotations?: Array<{ type?: string; url?: string; title?: string }>;
-          }>;
-        }>;
-      };
-
-      const outputMessage = (openAiData.output || []).find((item) => item.type === 'message');
-      const outputText = outputMessage?.content?.find((part) => part.type === 'output_text')?.text || '';
-
-      const groundedSources = (outputMessage?.content || [])
-        .flatMap((part) => part.annotations || [])
-        .filter((annotation) => annotation.type === 'url_citation' && isSafeHttpUrl(annotation.url))
-        .map((annotation) => ({
-          title: sanitizeText(annotation.title, 140) || 'Verified Web Source',
-          url: annotation.url as string,
-        }));
 
       let parsed: Record<string, unknown>;
 
