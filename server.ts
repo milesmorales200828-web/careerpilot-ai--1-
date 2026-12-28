@@ -997,12 +997,14 @@ Rules:
         outputText = winner.text;
         providerUsed = winner.provider;
       } catch (error) {
-        console.error('All roadmap AI providers failed:', error);
+        const failures = error instanceof AggregateError
+          ? error.errors.map((reason) => reason instanceof Error ? reason.message : String(reason))
+          : [error instanceof Error ? error.message : String(error)];
+        console.error('All roadmap AI providers failed:', failures);
         return res.status(503).json({
-          error: 'All configured AI providers failed. Check API keys, model access, quotas, and provider status.',
-          details: process.env.NODE_ENV === 'development'
-            ? (error instanceof Error ? error.message : String(error))
-            : undefined,
+          error: 'All configured AI providers failed.',
+          details: failures.slice(0, 5),
+          hint: 'Check the provider-specific details in this response and your Vercel environment variables.',
         });
       } finally {
         providerController.abort();
