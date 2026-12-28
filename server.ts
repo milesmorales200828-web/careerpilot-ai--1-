@@ -447,7 +447,7 @@ async function verifyUrls(
   );
 }
 
-async function createServer() {
+export async function createApp() {
   const app = express();
 
   app.disable('x-powered-by');
@@ -1332,6 +1332,12 @@ ${savedJobs.join(', ') || 'None yet'}`;
     },
   );
 
+  // Vercel serves the frontend as static output. The serverless function
+  // only needs the Express API routes registered above.
+  if (process.env.VERCEL) {
+    return app;
+  }
+
   // Vite development middleware or production static serving
   const distPath = path.resolve(__dirname, 'dist');
 
@@ -1359,33 +1365,34 @@ ${savedJobs.join(', ') || 'None yet'}`;
     });
   }
 
-  // Start server
-  const server = app.listen(PORT, () => {
-    console.log(
-      `CareerPilot AI server running at http://localhost:${PORT}`,
-    );
-
-    if (!resolveApiKey()) {
-      console.warn(
-        '[CareerPilot AI] GEMINI_API_KEY is not configured. Add it to your server environment variables.',
-      );
-    }
-  });
-
-  server.on('error', (err: NodeJS.ErrnoException) => {
-    if (err.code === 'EADDRINUSE') {
-      console.error(
-        `Port ${PORT} is already in use. Stop the other process or change PORT.`,
-      );
-    } else {
-      console.error('Server listen error:', err);
-    }
-
-    process.exit(1);
-  });
+  return app;
 }
 
-createServer().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+// Start the Express listener only for local development. Vercel imports
+// createApp() from api/[...path].ts and invokes the Express app per request.
+if (!process.env.VERCEL) {
+  createApp()
+    .then((app) => {
+      const server = app.listen(PORT, () => {
+        console.log(`CareerPilot AI server running at http://localhost:${PORT}`);
+        if (!resolveApiKey()) {
+          console.warn(
+            '[CareerPilot AI] GEMINI_API_KEY is not configured. Add it to your server environment variables.',
+          );
+        }
+      });
+
+      server.on('error', (err: NodeJS.ErrnoException) => {
+        if (err.code === 'EADDRINUSE') {
+          console.error(`Port ${PORT} is already in use. Stop the other process or change PORT.`);
+        } else {
+          console.error('Server listen error:', err);
+        }
+        process.exit(1);
+      });
+    })
+    .catch((err) => {
+      console.error('Failed to start server:', err);
+      process.exit(1);
+    });
+}
