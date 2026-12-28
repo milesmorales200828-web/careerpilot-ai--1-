@@ -81,7 +81,7 @@ async function callProvider(
   signal: AbortSignal,
 ): Promise<ProviderResult> {
   const prompt = buildPrompt(jobTitle, profileContext);
-  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(18000)]);
+  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
   let response: Response;
 
   if (provider === 'Gemini') {
