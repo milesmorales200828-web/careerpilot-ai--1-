@@ -962,7 +962,8 @@ Rules:
             body: JSON.stringify({
               model: getOpenRouterModel(),
               messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: roadmapPrompt }],
-              response_format: { type: 'json_object' },
+              // The free-model router may select models without JSON-mode support.
+              // The prompt itself requests valid JSON; extractJsonBlock handles fenced output.
               temperature: 0.3,
               max_tokens: 6500,
             }),
