@@ -1,4 +1,4 @@
-type ProviderName = 'Gemini' | 'OpenAI' | 'Claude' | 'Groq';
+type ProviderName = 'Gemini' | 'OpenAI' | 'Claude' | 'Groq' | 'OpenRouter';
 
 interface ProviderResult {
   provider: ProviderName;
@@ -9,7 +9,7 @@ export interface MultiProviderAnalysis {
   role: Record<string, unknown>;
   providersUsed: ProviderName[];
   providersFailed: ProviderName[];
-  consensus: 'four-provider' | 'multi-provider' | 'single-provider';
+  consensus: 'multi-provider' | 'single-provider';
 }
 
 function extractJson(text: string): Record<string, unknown> {
@@ -136,6 +136,24 @@ async function callProvider(
       }),
       signal: requestSignal,
     });
+  } else {
+    response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+        'HTTP-Referer': process.env.APP_URL || 'https://careerpilot.ai',
+        'X-Title': 'CareerPilot AI',
+      },
+      body: JSON.stringify({
+        model: process.env.OPENROUTER_MODEL || 'openai/gpt-4.1-mini',
+        messages: [{ role: 'system', content: 'You are a careful occupational analyst. Return valid JSON only.' }, { role: 'user', content: prompt }],
+        response_format: { type: 'json_object' },
+        temperature: 0.2,
+        max_tokens: 2200,
+      }),
+      signal: requestSignal,
+    });
   }
 
   const raw = await readProviderResponse(response, provider);
@@ -151,7 +169,7 @@ export async function analyzeJobWithProviders(
   if (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || process.env.API_KEY || process.env.VITE_GEMINI_API_KEY) configured.push('Gemini');
   if (process.env.OPENAI_API_KEY) configured.push('OpenAI');
   if (process.env.ANTHROPIC_API_KEY) configured.push('Claude');
-  if (process.env.GROQ_API_KEY) configured.push('Groq');
+  if (process.env.GROQ_API_KEY) configured.push('Groq');\n  if (process.env.OPENROUTER_API_KEY) configured.push('OpenRouter');
 
   if (configured.length === 0) {
     throw new Error('No AI provider keys are configured. Add Gemini, OpenAI, Anthropic, and Groq keys to the server environment.');
