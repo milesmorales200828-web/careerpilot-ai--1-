@@ -125,17 +125,23 @@ async function callProvider(
       signal: requestSignal,
     });
   } else if (provider === 'Groq') {
-    response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    const groqRequest = (model: string) => fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
       body: JSON.stringify({
-        model: process.env.GROQ_JOB_MODEL || 'llama-3.3-70b-versatile',
+        model,
         messages: [{ role: 'system', content: 'You are a careful occupational analyst. Return valid JSON only.' }, { role: 'user', content: prompt }],
         response_format: { type: 'json_object' },
         temperature: 0.2,
       }),
       signal: requestSignal,
     });
+    const configuredGroqModel = process.env.GROQ_JOB_MODEL || 'openai/gpt-oss-20b';
+    response = await groqRequest(configuredGroqModel);
+    if (response.status === 404 && configuredGroqModel !== 'openai/gpt-oss-20b') {
+      console.warn('Configured Groq job model unavailable. Retrying with openai/gpt-oss-20b.');
+      response = await groqRequest('openai/gpt-oss-20b');
+    }
   } else {
     response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
