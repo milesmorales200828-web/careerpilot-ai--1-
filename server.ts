@@ -459,7 +459,8 @@ export async function createApp() {
       (resolveApiKey() ? 'Gemini' : null),
       (process.env.OPENAI_API_KEY ? 'OpenAI' : null),
       (process.env.ANTHROPIC_API_KEY ? 'Claude' : null),
-      (process.env.GROQ_API_KEY ? 'Groq' : null),\n      (process.env.OPENROUTER_API_KEY ? 'OpenRouter' : null),
+      (process.env.GROQ_API_KEY ? 'Groq' : null),
+      (process.env.OPENROUTER_API_KEY ? 'OpenRouter' : null),
     ].filter((provider): provider is string => Boolean(provider));
 
     res.json({
@@ -1041,7 +1042,14 @@ Rules:
         ? parsed.resources
         : [];
 
-      const candidateResources = [...rawResources.filter((item) => sanitizeText((item as Record<string, unknown>)?.type, 40).toLowerCase() !== 'youtube'), ...youtubeResources]
+      const candidateResources = [...rawResources.filter((item) => {
+        const resource = item as Record<string, unknown>;
+        const type = sanitizeText(resource?.type, 40).toLowerCase();
+        const host = (() => { try { return new URL(String(resource?.url || '')).hostname.toLowerCase(); } catch { return ''; } })();
+        const isYoutubeDomain = /(^|\.)((www|m)\.)?(youtube\.com|youtu\.be)$/.test(host);
+        // AI providers never supply YouTube entries; only YouTube Data API results are accepted.
+        return type !== 'youtube' && !isYoutubeDomain;
+      }), ...youtubeResources]
         .filter((item) => {
           const resource = item as Record<string, unknown>;
           if (!isSafeHttpUrl(resource?.url)) return false;
