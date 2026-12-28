@@ -711,11 +711,11 @@ ${context}`,
 
   // MODULE 6: Personalized Learning Roadmap
   app.post('/api/ai/roadmap', async (req, res) => {
-    const ai = getGeminiClient();
+    const openAiApiKey = process.env.OPENAI_API_KEY?.trim();
 
-    if (!ai) {
+    if (!openAiApiKey) {
       return res.status(500).json({
-        error: 'GEMINI_API_KEY is not configured.',
+        error: 'OPENAI_API_KEY is not configured. Add it to your server environment variables.',
       });
     }
 
@@ -739,7 +739,7 @@ ${context}`,
       return res.json(cached);
     }
 
-    // Start YouTube lookup before Gemini generation so both requests run in parallel.
+    // Start YouTube lookup before OpenAI generation so both requests run in parallel.
     const youtubeResourcesPromise = (async (): Promise<Array<Record<string, unknown>>> => {
       const youtubeResources: Array<Record<string, unknown>> = [];
       const youtubeApiKey = process.env.YOUTUBE_API_KEY?.trim();
@@ -869,62 +869,62 @@ Rules:
   ]
 }`;
 
-      let response: GenerateContentResponse;
+      // OpenAI creates the structured roadmap while its web-search tool finds current sources.
+      const openAiResponse = await fetch('https://api.openai.com/v1/responses', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${openAiApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: process.env.OPENAI_MODEL?.trim() || 'gpt-4.1-mini',
+          instructions: 'You are CareerPilot AI, an expert learning-roadmap planner. Use web search to identify real, reputable learning resources. Never invent URLs. Return only valid JSON matching the requested structure.',
+          input: roadmapPrompt,
+          tools: [{ type: 'web_search' }],
+          text: { format: { type: 'json_object' } },
+        }),
+        signal: AbortSignal.timeout(60000),
+      });
 
-      // Search grounding is retained for current learning resources.
-      try {
-        response = await ai.models.generateContent({
-          model: MODEL_TEXT,
-          contents: `Use Google Search to create this roadmap:\n${roadmapPrompt}`,
-          config: {
-            thinkingConfig: {
-              thinkingLevel: ThinkingLevel.LOW,
-            },
-            tools: [{ googleSearch: {} }],
-          },
-        });
-      } catch (searchErr) {
-        if (!isRetryableUpstreamError(searchErr)) {
-          throw searchErr;
+      if (!openAiResponse.ok) {
+        const details = await openAiResponse.text();
+        console.error('OpenAI roadmap request failed:', openAiResponse.status, details.slice(0, 800));
+        if (openAiResponse.status === 429) {
+          return res.status(429).json({ error: 'OpenAI request limit reached. Please try again shortly.' });
         }
-
-        console.warn(
-          'Roadmap search grounding unavailable. Using standard generation.',
-        );
-
-        response = await generateWithRetry(
-          ai,
-          {
-            contents: roadmapPrompt,
-            config: {
-              thinkingConfig: {
-                thinkingLevel: ThinkingLevel.LOW,
-              },
-              responseMimeType: 'application/json',
-            },
-          },
-          true,
-        );
+        if (openAiResponse.status === 401 || openAiResponse.status === 403) {
+          return res.status(403).json({ error: 'OpenAI API key is invalid or does not have access. Check OPENAI_API_KEY.' });
+        }
+        return res.status(502).json({ error: 'OpenAI could not generate the learning roadmap. Please try again.' });
       }
 
-      const groundingChunks =
-        response.candidates?.[0]?.groundingMetadata
-          ?.groundingChunks || [];
+      const openAiData = await openAiResponse.json() as {
+        output?: Array<{
+          type?: string;
+          content?: Array<{
+            type?: string;
+            text?: string;
+            annotations?: Array<{ type?: string; url?: string; title?: string }>;
+          }>;
+        }>;
+      };
 
-      const groundedSources = groundingChunks
-        .map((chunk) => ({
-          title:
-            sanitizeText(chunk?.web?.title, 140) ||
-            'Verified Web Source',
-          url: chunk?.web?.uri || '',
-        }))
-        .filter((s) => isSafeHttpUrl(s.url));
+      const outputMessage = (openAiData.output || []).find((item) => item.type === 'message');
+      const outputText = outputMessage?.content?.find((part) => part.type === 'output_text')?.text || '';
+
+      const groundedSources = (outputMessage?.content || [])
+        .flatMap((part) => part.annotations || [])
+        .filter((annotation) => annotation.type === 'url_citation' && isSafeHttpUrl(annotation.url))
+        .map((annotation) => ({
+          title: sanitizeText(annotation.title, 140) || 'Verified Web Source',
+          url: annotation.url as string,
+        }));
 
       let parsed: Record<string, unknown>;
 
       try {
         parsed = JSON.parse(
-          extractJsonBlock(response.text || '{}'),
+          extractJsonBlock(outputText || '{}'),
         ) as Record<string, unknown>;
       } catch {
         return res.status(422).json({
@@ -933,7 +933,7 @@ Rules:
         });
       }
 
-      // Gemini has finished; collect the YouTube results started in parallel above.
+      // OpenAI has finished; collect the YouTube results started in parallel above.
       const youtubeResources = await youtubeResourcesPromise;
 
       // Resources: keep all safe, relevant URLs. External sites may block automated
@@ -954,7 +954,7 @@ Rules:
         ? parsed.resources
         : [];
 
-      const candidateResources = [...rawResources, ...youtubeResources]
+      const candidateResources = [...rawResources.filter((item) => sanitizeText((item as Record<string, unknown>)?.type, 40).toLowerCase() !== 'youtube'), ...youtubeResources]
         .filter((item) => {
           const resource = item as Record<string, unknown>;
           if (!isSafeHttpUrl(resource?.url)) return false;
@@ -990,8 +990,7 @@ Rules:
           };
         });
 
-      // Google Search grounding results are additional real sources. Merge them
-      // into the resource list instead of collecting and then discarding them.
+      // OpenAI web-search citations are additional real sources. Merge them into the resource list.
       const groundedResources = groundedSources.map((source) => {
         const textToClassify = `${source.title} ${source.url}`.toLowerCase();
         let type = 'free-website';
@@ -1172,7 +1171,8 @@ Rules:
 
       return res.json(payload);
     } catch (err) {
-      return handleGeminiError(res, err);
+      console.error('OpenAI roadmap generation failed:', getErrorMessage(err));
+      return res.status(500).json({ error: 'Unable to generate the learning roadmap right now. Please try again.' });
     }
   });
 
