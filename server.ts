@@ -914,11 +914,11 @@ Rules:
 
       if (groqApiKey) {
         providerTasks.push((async () => {
-          const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          const groqRequest = (model: string) => fetch('https://api.groq.com/openai/v1/chat/completions', {
             method: 'POST',
             headers: { Authorization: `Bearer ${groqApiKey}`, 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              model: process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile',
+              model,
               messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: roadmapPrompt }],
               response_format: { type: 'json_object' },
               temperature: 0.3,
@@ -926,6 +926,12 @@ Rules:
             }),
             signal: providerSignal(),
           });
+          const configuredGroqModel = process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-20b';
+          let response = await groqRequest(configuredGroqModel);
+          if (response.status === 404 && configuredGroqModel !== 'openai/gpt-oss-20b') {
+            console.warn('Configured Groq model unavailable. Retrying with openai/gpt-oss-20b.');
+            response = await groqRequest('openai/gpt-oss-20b');
+          }
           if (!response.ok) throw new Error(`Groq HTTP ${response.status}: ${(await response.text()).slice(0, 240)}`);
           const data = await response.json() as { choices?: Array<{ message?: { content?: string | null } }> };
           const text = data.choices?.[0]?.message?.content || '';
