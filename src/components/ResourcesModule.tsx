@@ -115,7 +115,7 @@ export function ResourcesModule({
           RESOURCES — Personalized Learning Roadmap
         </h2>
         <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-          Which job do you want to prepare for? Choose a suggested career or type any custom role. AI builds the roadmap while YouTube videos load in parallel.
+          Choose a suggested career or type any custom role. OpenAI, Groq, OpenRouter, and Gemini race to return the fastest valid roadmap; YouTube videos come only from the YouTube Data API.
         </p>
       </div>
 
