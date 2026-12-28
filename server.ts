@@ -874,9 +874,6 @@ Rules:
       // Generate the roadmap directly without web search to reduce latency.
       let outputText = '';
       let groundedSources: Array<{ title: string; url: string }> = [];
-
-      let outputText = '';
-      let groundedSources: Array<{ title: string; url: string }> = [];
       let lastProviderError = '';
 
       // Provider order: OpenAI first, then Groq for fast fallback, then Gemini.
