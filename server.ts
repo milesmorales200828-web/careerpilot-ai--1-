@@ -1286,6 +1286,7 @@ Return only valid JSON. Do not use tools or web search.`,
           groundedSources: groundedSources.slice(0, 12),
           completedMilestones: [],
         },
+        providersUsed: providerUsed ? [providerUsed] : [],
       };
 
       setCached(cacheKey, payload);
