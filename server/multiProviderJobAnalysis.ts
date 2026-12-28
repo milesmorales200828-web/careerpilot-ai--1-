@@ -162,7 +162,8 @@ async function callProvider(
       body: JSON.stringify({
         model: getOpenRouterModel(),
         messages: [{ role: 'system', content: 'You are a careful occupational analyst. Return valid JSON only.' }, { role: 'user', content: prompt }],
-        response_format: { type: 'json_object' },
+        // The free-model router may select models without JSON-mode support.
+              // The prompt itself requests valid JSON; extractJsonBlock handles fenced output.
         temperature: 0.2,
         max_tokens: 2200,
       }),
