@@ -118,6 +118,7 @@ export interface ProjectIdea {
 export interface GeneratedRoadmap {
   id: string;
   targetRole: string;
+  aiProvider?: string;
   estimatedDuration: string;
   skippedSkills: string[];
   revisionSkills: string[];
