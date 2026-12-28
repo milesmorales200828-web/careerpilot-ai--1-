@@ -7,17 +7,13 @@ export default async function handler(
   req: VercelRequest,
   res: VercelResponse,
 ) {
-  // Temporary diagnostic to reveal the path Vercel passes to this function.
-  if (req.method === 'GET' && String(req.url || '').includes('health')) {
-    return res.status(200).json({
-      diagnostic: true,
-      method: req.method,
-      url: req.url || null,
-      originalUrl: req.url || null,
-    });
-  }
-
   try {
+    // Vercel adds the catch-all parameter to the query string.
+    // Remove that internal parameter before passing the request to Express.
+    const requestUrl = new URL(req.url || '/', 'http://vercel.local');
+    requestUrl.searchParams.delete('...path');
+    req.url = `${requestUrl.pathname}${requestUrl.search}`;
+
     appPromise ??= createApp();
     const app = await appPromise;
     return app(req, res);
