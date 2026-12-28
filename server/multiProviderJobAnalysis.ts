@@ -1,5 +1,13 @@
 type ProviderName = 'Gemini' | 'OpenAI' | 'Claude' | 'Groq' | 'OpenRouter';
 
+// Reject paid model IDs from stale environment settings.
+function getOpenRouterModel(): string {
+  const configured = process.env.OPENROUTER_MODEL?.trim();
+  return configured === 'openrouter/free' || configured?.endsWith(':free')
+    ? configured
+    : 'openrouter/free';
+}
+
 interface ProviderResult {
   provider: ProviderName;
   role: Record<string, unknown>;
@@ -152,7 +160,7 @@ async function callProvider(
         'X-Title': 'CareerPilot AI',
       },
       body: JSON.stringify({
-        model: process.env.OPENROUTER_MODEL || 'openai/gpt-4.1-mini',
+        model: getOpenRouterModel(),
         messages: [{ role: 'system', content: 'You are a careful occupational analyst. Return valid JSON only.' }, { role: 'user', content: prompt }],
         response_format: { type: 'json_object' },
         temperature: 0.2,
