@@ -169,7 +169,8 @@ export async function analyzeJobWithProviders(
   if (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || process.env.API_KEY || process.env.VITE_GEMINI_API_KEY) configured.push('Gemini');
   if (process.env.OPENAI_API_KEY) configured.push('OpenAI');
   if (process.env.ANTHROPIC_API_KEY) configured.push('Claude');
-  if (process.env.GROQ_API_KEY) configured.push('Groq');\n  if (process.env.OPENROUTER_API_KEY) configured.push('OpenRouter');
+  if (process.env.GROQ_API_KEY) configured.push('Groq');
+  if (process.env.OPENROUTER_API_KEY) configured.push('OpenRouter');
 
   if (configured.length === 0) {
     throw new Error('No AI provider keys are configured. Add Gemini, OpenAI, Anthropic, and Groq keys to the server environment.');
