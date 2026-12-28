@@ -731,7 +731,7 @@ ${context}`,
     const context = formatProfileContext(profile);
 
     const cacheKey =
-      `roadmap:${targetRole.toLowerCase()}:${context}`;
+      `roadmap:v2:${targetRole.toLowerCase()}:${context}`;
 
     const cached = getCached<{ roadmap: unknown }>(cacheKey);
 
@@ -752,7 +752,7 @@ ${context}`,
         const youtubeParams = new URLSearchParams({
           part: 'snippet',
           type: 'video',
-          maxResults: '6',
+          maxResults: '12',
           q: `${targetRole} tutorial course beginner`,
           relevanceLanguage: 'en',
           safeSearch: 'strict',
@@ -761,7 +761,7 @@ ${context}`,
         });
         const youtubeResponse = await fetch(
           `https://www.googleapis.com/youtube/v3/search?${youtubeParams.toString()}`,
-          { signal: AbortSignal.timeout(4000) },
+          { signal: AbortSignal.timeout(10000) },
         );
         if (!youtubeResponse.ok) {
           const details = await youtubeResponse.text();
@@ -805,9 +805,9 @@ ${context}
 Rules:
 1. Skip skills already at Intermediate or Advanced level.
 2. Put Beginner skills into revisionSkills or refresher stages.
-3. Include a substantial, diverse resource library: aim for 4-6 useful resources in EACH applicable category (free-website, youtube, official-docs, free-course, practice, coding-platform, interview-prep); aim for at least 25 total resources when credible sources exist.
+3. Include a substantial, diverse resource library: aim for 5-8 useful resources in EACH applicable category (free-website, youtube, official-docs, free-course, practice, coding-platform, interview-prep); aim for 35-50 total resources when credible sources exist. Generate resources across all applicable categories, not just the first few categories. Prioritize topic-specific lesson pages, tutorials, courses, exercises, documentation sections, and interview question sets rather than generic homepages.
 4. Do not leave an applicable category empty. If a category genuinely has no relevant source for this role, explain that in the roadmap rather than inventing a link.
-5. For the youtube category, actively search YouTube itself for role-relevant tutorials. Return actual YouTube video URLs (https://www.youtube.com/watch?v=VIDEO_ID) or playlists (https://www.youtube.com/playlist?list=PLAYLIST_ID), not blog posts, course websites, channel homepages, or generic YouTube search pages. Aim for 4-6 videos/playlists covering different skills and beginner-to-advanced levels.
+5. For the youtube category, actively search YouTube itself for role-relevant tutorials. Return actual YouTube video URLs (https://www.youtube.com/watch?v=VIDEO_ID) or playlists (https://www.youtube.com/playlist?list=PLAYLIST_ID), not blog posts, course websites, channel homepages, or generic YouTube search pages. Aim for 8-12 videos/playlists covering different skills and beginner-to-advanced levels. Use multiple distinct creators and avoid duplicate videos.
 6. YouTube resources MUST have a youtube.com or youtu.be URL. Never label a non-YouTube website as type "youtube". Use the actual video or playlist title and creator/channel as provider.
 7. Prefer official documentation, reputable university/open course materials, established learning platforms, hands-on practice sites, and role-relevant interview preparation for the other categories.
 8. Include beginner, intermediate, and advanced resources where appropriate. Avoid repeating the same provider or linking to generic homepages when a relevant topic page exists.
@@ -967,7 +967,7 @@ Rules:
           if (requestedType === 'youtube' && !isYouTubeUrl) return false;
           return true;
         })
-        .slice(0, 40)
+        .slice(0, 60)
         .map((item) => {
           const resource = item as Record<string, unknown>;
           const url = String(resource.url).trim();
@@ -1023,7 +1023,7 @@ Rules:
           seenResourceUrls.add(normalizedUrl);
           return true;
         })
-        .slice(0, 40);
+        .slice(0, 60);
 
       // Stages
       const rawStages = Array.isArray(parsed.stages)
