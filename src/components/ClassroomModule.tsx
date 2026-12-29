@@ -41,74 +41,63 @@ function toPlainLesson(raw: string): string {
 }
 
 
-let pyodideLoader: Promise<any> | null = null;
-
-async function runPythonInBrowser(code: string, stdin: string) {
-  if (!pyodideLoader) {
-    pyodideLoader = (async () => {
-      const moduleUrl = 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.mjs';
-      const pyodideModule = await import(/* @vite-ignore */ moduleUrl);
-      return pyodideModule.loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/' });
-    })().catch((error) => { pyodideLoader = null; throw error; });
-  }
-  const pyodide = await pyodideLoader;
-  let stdout = '';
-  let stderr = '';
-  const inputLines = stdin.split(/\r?\n/);
-  pyodide.setStdout({ batched: (value: string) => { stdout += value + '\n'; } });
-  pyodide.setStderr({ batched: (value: string) => { stderr += value + '\n'; } });
-  pyodide.setStdin({ stdin: () => inputLines.length ? inputLines.shift()! : null });
-  try {
-    await pyodide.runPythonAsync(code);
-    return { stdout: stdout.trimEnd(), stderr: stderr.trimEnd(), code: 0 };
-  } catch (error) {
-    return { stdout: stdout.trimEnd(), stderr: [stderr.trimEnd(), error instanceof Error ? error.message : String(error)].filter(Boolean).join('\n'), code: 1 };
-  }
-}
-
-async function runJavaScriptInBrowser(code: string, stdin: string) {
-  const frame = document.createElement('iframe');
-  frame.setAttribute('sandbox', 'allow-scripts');
-  frame.title = 'Isolated JavaScript code runner';
-  frame.style.display = 'none';
-  frame.srcdoc = `<!doctype html><meta charset="utf-8"><script>
-    window.addEventListener('message', async (event) => {
-      const data = event.data || {};
-      if (data.type !== 'careerpilot-run') return;
+async function runCodeInBrowser(language: string, code: string, stdin: string) {
+  const workerSource = \`
+    self.onmessage = async (event) => {
+      const { language, code, stdin } = event.data;
       let stdout = '';
       let stderr = '';
-      const lines = String(data.stdin || '').split(/\\r?\\n/);
-      const write = (...values) => { stdout += values.map(value => typeof value === 'string' ? value : JSON.stringify(value)).join(' ') + '\\n'; };
-      const safeConsole = { log: write, info: write, warn: (...v) => { stderr += v.join(' ') + '\\n'; }, error: (...v) => { stderr += v.join(' ') + '\\n'; } };
-      try {
-        const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-        await new AsyncFunction('console', 'prompt', 'input', data.code)(safeConsole, () => lines.shift() ?? '', () => lines.shift() ?? '');
-        window.parent.postMessage({ type: 'careerpilot-result', id: data.id, stdout, stderr, code: 0 }, '*');
-      } catch (error) {
-        window.parent.postMessage({ type: 'careerpilot-result', id: data.id, stdout, stderr: stderr + (error && error.stack ? error.stack : String(error)), code: 1 }, '*');
-      }
-    });
-  </script>`;
-  document.body.appendChild(frame);
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const timer = window.setTimeout(() => reject(new Error('JavaScript runner took too long to start.')), 5000);
-      frame.onload = () => { window.clearTimeout(timer); resolve(); };
-    });
-    const id = `cp-\${Date.now()}-\${Math.random().toString(36).slice(2)}`;
-    return await new Promise<{ stdout: string; stderr: string; code: number }>((resolve, reject) => {
-      const timer = window.setTimeout(() => { window.removeEventListener('message', receive); reject(new Error('Code execution timed out after 10 seconds.')); }, 10000);
-      const receive = (event: MessageEvent) => {
-        if (event.source !== frame.contentWindow || event.data?.type !== 'careerpilot-result' || event.data?.id !== id) return;
-        window.clearTimeout(timer);
-        window.removeEventListener('message', receive);
-        resolve({ stdout: event.data.stdout || '', stderr: event.data.stderr || '', code: Number(event.data.code) || 0 });
+      const inputLines = String(stdin || '').split(/\\\\r?\\\\n/);
+      const write = (...values) => { stdout += values.map(value => typeof value === 'string' ? value : JSON.stringify(value)).join(' ') + '\\\\n'; };
+      const safeConsole = {
+        log: write,
+        info: write,
+        warn: (...values) => { stderr += values.join(' ') + '\\\\n'; },
+        error: (...values) => { stderr += values.join(' ') + '\\\\n'; },
       };
-      window.addEventListener('message', receive);
-      frame.contentWindow?.postMessage({ type: 'careerpilot-run', id, code, stdin }, '*');
+      try {
+        if (language === 'python3') {
+          importScripts('https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js');
+          const pyodide = await loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/' });
+          pyodide.setStdout({ batched: (value) => { stdout += value + '\\\\n'; } });
+          pyodide.setStderr({ batched: (value) => { stderr += value + '\\\\n'; } });
+          pyodide.setStdin({ stdin: () => inputLines.length ? inputLines.shift() : null });
+          await pyodide.runPythonAsync(code);
+        } else {
+          const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+          await new AsyncFunction('console', 'prompt', 'input', code)(safeConsole, () => inputLines.shift() ?? '', () => inputLines.shift() ?? '');
+        }
+        self.postMessage({ stdout, stderr, code: 0 });
+      } catch (error) {
+        self.postMessage({ stdout, stderr: stderr + (error && error.stack ? error.stack : String(error)), code: 1 });
+      }
+    };
+  \`;
+  const workerUrl = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }));
+  const worker = new Worker(workerUrl);
+  try {
+    return await new Promise<{ stdout: string; stderr: string; code: number }>((resolve, reject) => {
+      const timer = window.setTimeout(() => {
+        worker.terminate();
+        reject(new Error('Code execution timed out. Please check for an infinite loop and try again.'));
+      }, language === 'python3' ? 60000 : 10000);
+      worker.onmessage = (event: MessageEvent) => {
+        window.clearTimeout(timer);
+        resolve({
+          stdout: event.data?.stdout || '',
+          stderr: event.data?.stderr || '',
+          code: Number(event.data?.code) || 0,
+        });
+      };
+      worker.onerror = (event) => {
+        window.clearTimeout(timer);
+        reject(new Error(event.message || 'The browser code runner failed to start.'));
+      };
+      worker.postMessage({ language, code, stdin });
     });
   } finally {
-    frame.remove();
+    worker.terminate();
+    URL.revokeObjectURL(workerUrl);
   }
 }
 
@@ -226,11 +215,7 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
     setRunning(true);
     setExecution(null);
     try {
-      const result = language === 'python3'
-        ? await runPythonInBrowser(code, stdin)
-        : language === 'javascript'
-          ? await runJavaScriptInBrowser(code, stdin)
-          : (() => { throw new Error('This browser-based runner currently supports Python and JavaScript.'); })();
+      const result = await runCodeInBrowser(language, code, stdin);
       const actualOutput = result.stdout.trim();
       const hasExpectedOutput = expectedOutput.trim().length > 0;
       const outputMatches = hasExpectedOutput && actualOutput === expectedOutput.trim();
