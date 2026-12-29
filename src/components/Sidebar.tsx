@@ -4,7 +4,6 @@ import {
   Briefcase,
   LayoutDashboard,
   Sparkles,
-  UserCheck,
   Wrench,
   X,
 } from 'lucide-react';
@@ -22,7 +21,6 @@ interface SidebarProps {
 
 const NAV_ITEMS: { id: AppSection; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'profile', label: 'User Profile', icon: UserCheck },
   { id: 'skills', label: 'Skill Assessment', icon: Wrench },
   { id: 'eligibility', label: 'AI Eligibility', icon: Sparkles },
   { id: 'gap', label: 'Skill Gap Analysis', icon: BarChart3 },
