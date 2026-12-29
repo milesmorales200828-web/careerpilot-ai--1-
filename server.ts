@@ -743,7 +743,7 @@ ${context}`,
     const context = formatProfileContext(profile);
 
     const cacheKey =
-      `roadmap:v4:${targetRole.toLowerCase()}:${context}`;
+      `roadmap:v5:${targetRole.toLowerCase()}:${context}`;
 
     const cached = getCached<{ roadmap: unknown }>(cacheKey);
 
@@ -1036,6 +1036,40 @@ Rules:
           error:
             'Could not parse the learning roadmap. Please try generating again.',
         });
+      }
+
+      // Perform a real web-grounded resource search instead of leaving groundedSources empty.
+      // Gemini Google Search grounding supplies source URLs and titles; failures are non-fatal
+      // because the AI-generated resource list remains available as a fallback.
+      if (geminiClient) {
+        try {
+          const searchResponse = await geminiClient.models.generateContent({
+            model: MODEL_TEXT,
+            contents: `Find current, high-quality learning resources for someone preparing to become a ${targetRole}. Search for official documentation, reputable free courses, university materials, hands-on practice platforms, and interview preparation. Prefer direct topic-specific URLs. Do not include generic homepages when a useful topic page exists. Return a short synthesis; cite sources using Google Search grounding.`,
+            config: {
+              tools: [{ googleSearch: {} }],
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            },
+          });
+          const groundingChunks =
+            searchResponse.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+          for (const chunk of groundingChunks) {
+            const uri = chunk?.web?.uri || '';
+            if (!isSafeHttpUrl(uri)) continue;
+            groundedSources.push({
+              title: sanitizeText(chunk?.web?.title, 120) || 'Learning resource',
+              url: uri,
+            });
+          }
+          console.info(`Roadmap web search found ${groundedSources.length} grounded sources for ${targetRole}.`);
+        } catch (searchError) {
+          console.warn(
+            'Roadmap Google Search grounding failed; keeping AI-generated resources:',
+            searchError instanceof Error ? searchError.message : String(searchError),
+          );
+        }
+      } else {
+        console.warn('Roadmap web search skipped: GEMINI_API_KEY is not configured.');
       }
 
       // Collect only real YouTube Data API results started in parallel above.
