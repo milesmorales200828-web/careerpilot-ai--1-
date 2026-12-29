@@ -349,6 +349,14 @@ function CareerPilotWorkspace() {
   };
 
   const handleSaveSkills = async (nextSkills: UserSkill[]) => {
+    // Clear previous matches immediately so alerts never show jobs based on outdated skills.
+    setJobAlerts([]);
+    setJobScanDemoMode(false);
+    setJobScanMessage(nextSkills.length
+      ? 'Your skills changed. Refreshing job matches with your updated skills...'
+      : 'All skills were removed. Add skills to generate personalised job alerts.');
+    setJobAlertsRead(true);
+
     setProfile((prev) => {
       const next = { ...prev, skills: nextSkills };
       if (!user) {
@@ -368,9 +376,13 @@ function CareerPilotWorkspace() {
       }
     }
 
-    // Refresh job alerts with the exact skills just saved (React state may not have updated yet).
+    // Refresh only when there are skills to match. Empty skills must leave no stale alerts.
     setJobAlertsOpen(true);
-    await scanJobs(nextSkills);
+    if (nextSkills.length > 0) {
+      await scanJobs(nextSkills);
+    } else {
+      setJobScanLoading(false);
+    }
   };
 
   const handleQuickAddSkill = async (skillName: string, proficiency: SkillProficiency) => {
