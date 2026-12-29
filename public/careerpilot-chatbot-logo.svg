@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="shell" x1="20" y1="14" x2="108" y2="112" gradientUnits="userSpaceOnUse"><stop stop-color="#F8FAFF"/><stop offset=".48" stop-color="#A5B4FC"/><stop offset="1" stop-color="#6366F1"/></linearGradient>
+    <linearGradient id="screen" x1="25" y1="34" x2="104" y2="98" gradientUnits="userSpaceOnUse"><stop stop-color="#07152F"/><stop offset="1" stop-color="#171044"/></linearGradient>
+    <linearGradient id="neon" x1="24" y1="96" x2="103" y2="29" gradientUnits="userSpaceOnUse"><stop stop-color="#22D3EE"/><stop offset=".5" stop-color="#6366F1"/><stop offset="1" stop-color="#F472B6"/></linearGradient>
+    <filter id="glow" x="0" y="0" width="128" height="128" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <circle cx="64" cy="66" r="55" stroke="url(#neon)" stroke-width="2.5" opacity=".22"/>
+  <path d="M51 15c0-7 5.8-12 13-12s13 5 13 12v8H51v-8Z" fill="#312E81" stroke="#818CF8" stroke-width="2"/>
+  <circle cx="64" cy="12" r="5" fill="#67E8F9" filter="url(#glow)"/>
+  <rect x="14" y="25" width="100" height="83" rx="27" fill="url(#shell)" stroke="#E0E7FF" stroke-width="2"/>
+  <rect x="20" y="32" width="88" height="69" rx="21" fill="url(#screen)" stroke="url(#neon)" stroke-width="2.5"/>
+  <rect x="5" y="49" width="13" height="34" rx="6.5" fill="#6366F1" stroke="#A5F3FC" stroke-width="2"/>
+  <rect x="110" y="49" width="13" height="34" rx="6.5" fill="#A855F7" stroke="#F5D0FE" stroke-width="2"/>
+  <g filter="url(#glow)">
+    <circle cx="64" cy="66.5" r="22" stroke="url(#neon)" stroke-width="3"/>
+    <path d="m69 61 18-19-8 26-13 13-8-8 11-12Z" fill="url(#neon)"/>
+    <path d="m59 72-18 19 8-26 13-13 8 8-11 12Z" fill="#22D3EE"/>
+    <path d="m65 61 7 6-7 7-7-7 7-6Z" fill="#F8FAFC"/>
+  </g>
+  <path d="M46 113c5 5 12 8 18 8s13-3 18-8" stroke="url(#neon)" stroke-width="3" stroke-linecap="round"/>
+  <path d="m105 16 2.5 6.5L114 25l-6.5 2.5L105 34l-2.5-6.5L96 25l6.5-2.5L105 16Z" fill="#67E8F9"/>
+</svg>
