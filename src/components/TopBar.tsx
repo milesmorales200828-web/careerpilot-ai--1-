@@ -103,7 +103,7 @@ export function TopBar({
           <button
             type="button"
             onClick={onSignIn}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 text-white text-xs font-semibold shadow-md shadow-teal-950/15 transition-colors whitespace-nowrap shrink-0"
           >
             <LogIn className="w-3.5 h-3.5" />
             <span>Sign In with Google</span>
