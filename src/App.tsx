@@ -148,13 +148,18 @@ function CareerPilotWorkspace() {
   const [jobScanDemoMode, setJobScanDemoMode] = useState(false);
   const [jobScanMessage, setJobScanMessage] = useState('');
   const [jobAlertsRead, setJobAlertsRead] = useState(false);
-  const autoJobScanStarted = useRef(false);
   // Prevent an older in-flight search from restoring alerts after skills change.
   const jobScanRequestId = useRef(0);
 
-  const scanJobs = async (skillsToMatch: UserSkill[] = profile.skills) => {
+  const scanJobs = async (
+    targetRoleInput = profile.careerPreferences.trim() || profile.interests[0] || 'Software Developer',
+    locationInput = profile.city || profile.state || profile.country || 'India',
+    experienceLevel = 'Fresher / Entry-level',
+    skillsToMatch: UserSkill[] = profile.skills,
+  ) => {
     const requestId = ++jobScanRequestId.current;
-    const targetRole = profile.careerPreferences.trim() || profile.interests[0] || 'Software Developer';
+    const targetRole = targetRoleInput.trim();
+    const location = locationInput.trim();
     if (skillsToMatch.length === 0) {
       setJobAlerts([]);
       setJobScanDemoMode(false);
@@ -174,7 +179,8 @@ function CareerPilotWorkspace() {
         body: JSON.stringify({
           skills: skillsToMatch.map((skill) => skill.name),
           targetRole,
-          location: profile.city || profile.state || profile.country || 'India',
+          location,
+          experienceLevel,
         }),
         signal: AbortSignal.timeout(40000),
       });
@@ -196,12 +202,6 @@ function CareerPilotWorkspace() {
       if (requestId === jobScanRequestId.current) setJobScanLoading(false);
     }
   };
-
-  useEffect(() => {
-    if (authLoading || activeSection !== 'dashboard' || autoJobScanStarted.current || profile.skills.length === 0) return;
-    autoJobScanStarted.current = true;
-    void scanJobs();
-  }, [authLoading, activeSection, profile.skills]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -390,7 +390,7 @@ function CareerPilotWorkspace() {
     // Refresh only when there are skills to match. Empty skills must leave no stale alerts.
     setJobAlertsOpen(true);
     if (nextSkills.length > 0) {
-      await scanJobs(nextSkills);
+      setJobScanMessage('Your skills were updated. Open AI Job Alerts and run a scan to refresh matches.');
     } else {
       setJobScanLoading(false);
     }
@@ -745,7 +745,10 @@ function CareerPilotWorkspace() {
         loading={jobScanLoading}
         demoMode={jobScanDemoMode}
         message={jobScanMessage}
-        onScan={() => void scanJobs()}
+        initialTargetRole={profile.careerPreferences.trim() || profile.interests[0] || 'Software Developer'}
+        initialLocation={[profile.city, profile.state, profile.country].filter(Boolean).join(', ') || 'India'}
+        skills={profile.skills.map((skill) => skill.name)}
+        onScan={(role, location, level) => void scanJobs(role, location, level)}
       />
 
       {activeSection !== 'assistant' && (
