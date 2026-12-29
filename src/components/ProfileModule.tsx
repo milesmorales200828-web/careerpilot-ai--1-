@@ -874,16 +874,7 @@ export function ProfileModule({
               <Save className="w-4 h-4" />
               <span>{saving ? 'Updating...' : 'Update Profile'}</span>
             </button>
-          ) : step < STEPS.length - 1 ? (
-            <button
-              type="button"
-              onClick={handleNextStep}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-sm font-medium hover:opacity-90"
-            >
-              <span>Next Step</span>
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          ) : (
+          ) : step === STEPS.length - 1 ? (
             <button
               type="button"
               onClick={() => void handleSave(true)}
