@@ -23,36 +23,94 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!targetRole || !skills.length) return fail(res, 400, 'Add a target role and at least one skill before scanning.');
 
     const prompt = `Use Google Search to find up to 6 currently published, real fresher / entry-level job vacancies for the role "${targetRole}" in "${location}". Prefer direct employer career pages or established job boards such as LinkedIn, Indeed, Naukri and company career sites. Search recent listings and do not invent jobs. Only include listings with a genuine job detail or application URL found in search results; do not use generic search pages, guessed URLs, or fabricated apply links. If a listing's date or fresher eligibility cannot be confirmed, do not claim it is verified or fresher-only. Match each vacancy against the student's skills: ${JSON.stringify(skills)}. Give a conservative score based on explicit requirements and skill overlap; include only scores >=60. matchingSkills must come from the student's skills. missingSkills are important job requirements not in the student's skills. Do not penalize lack of experience alone. Return ONLY a JSON array, no markdown, with objects: {title, company, matchScore, matchingSkills, missingSkills, reason, applyLink, source}. reason must be one concise specific sentence. If no reliable listing is found, return []. Never invent details or links.`;
-    const aiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${geminiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        tools: [{ google_search: {} }],
-        generationConfig: { temperature: 0.1 },
-      }),
-      signal: AbortSignal.timeout(55000),
-    });
+    type RawJob = Record<string, unknown>;
+    let rawAnswer = '';
+    let sourceUrls: string[] = [];
+    let providerUsed = 'Gemini';
+    let geminiFailure = '';
 
-    if (aiResponse.status === 429) return noResults(res, 'Gemini search quota or rate limit reached. No job results are available right now; try again later.');
-    if (!aiResponse.ok) {
-      const detail = (await aiResponse.text()).slice(0, 700);
-      return fail(res, 502, `Gemini job search failed (HTTP ${aiResponse.status}). ${detail}`);
+    if (geminiKey) {
+      try {
+        const aiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            tools: [{ google_search: {} }],
+            generationConfig: { temperature: 0.1 },
+          }),
+          signal: AbortSignal.timeout(45000),
+        });
+        if (!aiResponse.ok) throw new Error(`Gemini HTTP ${aiResponse.status}: ${(await aiResponse.text()).slice(0, 250)}`);
+        const result = await aiResponse.json() as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; groundingMetadata?: { groundingChunks?: Array<{ web?: { uri?: string } }> } }>;
+        };
+        const candidate = result.candidates?.[0];
+        rawAnswer = candidate?.content?.parts?.map(part => part.text || '').join('\\n') || '';
+        sourceUrls = (candidate?.groundingMetadata?.groundingChunks || []).map(chunk => chunk.web?.uri || '').filter(Boolean);
+        if (!rawAnswer.trim()) throw new Error('Gemini returned an empty response.');
+      } catch (error) {
+        geminiFailure = error instanceof Error ? error.message : String(error);
+        console.warn('Gemini job search failed; trying OpenRouter web search:', geminiFailure);
+      }
+    } else {
+      geminiFailure = 'GEMINI_API_KEY is not configured.';
     }
 
-    const result = await aiResponse.json() as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; groundingMetadata?: { groundingChunks?: Array<{ web?: { uri?: string; title?: string } }> } }>;
-    };
-    const candidate = result.candidates?.[0];
-    const answer = candidate?.content?.parts?.map(part => part.text || '').join('\n') || '';
-    if (!answer) return fail(res, 502, 'Gemini did not return job results. Please try again.');
-    let parsed: unknown;
-    try { parsed = JSON.parse(cleanJson(answer)); }
-    catch { return fail(res, 502, 'Gemini returned an unreadable job list. Please scan again.'); }
-    if (!Array.isArray(parsed)) return fail(res, 502, 'Gemini returned an invalid job list.');
+    // OpenRouter's online route is used only when Gemini fails.
+    if (!rawAnswer.trim() && process.env.OPENROUTER_API_KEY) {
+      try {
+        const fallbackResponse = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+            'HTTP-Referer': process.env.APP_URL || 'https://careerpilot.ai',
+            'X-Title': 'CareerPilot AI Job Discovery',
+          },
+          body: JSON.stringify({
+            model: 'openrouter/free:online',
+            messages: [
+              { role: 'system', content: 'You are a careful job research assistant. Use web search. Return valid JSON only and never invent vacancies or URLs.' },
+              { role: 'user', content: prompt },
+            ],
+            temperature: 0.1,
+            max_tokens: 3500,
+          }),
+          signal: AbortSignal.timeout(45000),
+        });
+        if (!fallbackResponse.ok) throw new Error(`OpenRouter HTTP ${fallbackResponse.status}: ${(await fallbackResponse.text()).slice(0, 250)}`);
+        const fallbackData = await fallbackResponse.json() as {
+          choices?: Array<{ message?: { content?: string; citations?: Array<{ url?: string }>; annotations?: Array<{ url_citation?: { url?: string } }> } }>;
+          citations?: Array<{ url?: string }>;
+        };
+        const message = fallbackData.choices?.[0]?.message;
+        rawAnswer = message?.content || '';
+        sourceUrls = [
+          ...(fallbackData.citations || []).map(item => item.url || ''),
+          ...(message?.citations || []).map(item => item.url || ''),
+          ...(message?.annotations || []).map(item => item.url_citation?.url || ''),
+        ].filter(Boolean);
+        if (!rawAnswer.trim()) throw new Error('OpenRouter returned an empty response.');
+        providerUsed = 'OpenRouter';
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        console.error('OpenRouter fallback failed:', detail);
+        return fail(res, 502, `Gemini failed (${geminiFailure}). OpenRouter fallback failed (${detail}). Check OPENROUTER_API_KEY and its quota in Vercel.`);
+      }
+    }
 
-    const groundedUrls = new Set((candidate?.groundingMetadata?.groundingChunks || []).map(chunk => chunk.web?.uri).filter((url): url is string => Boolean(url && /^https:\/\//i.test(url))));
-    const jobs = parsed.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    if (!rawAnswer.trim()) {
+      return fail(res, 503, `Gemini is unavailable (${geminiFailure}) and OPENROUTER_API_KEY is not configured for fallback.`);
+    }
+
+    let parsed: unknown;
+    try { parsed = JSON.parse(cleanJson(rawAnswer)); }
+    catch { return fail(res, 502, `${providerUsed} returned an unreadable job list. Please scan again.`); }
+    if (!Array.isArray(parsed)) return fail(res, 502, `${providerUsed} returned an invalid job list.`);
+
+    const groundedUrls = new Set(sourceUrls.filter(url => /^https:\/\//i.test(url)));
+    const jobs = (parsed as unknown[]).filter((item): item is RawJob => Boolean(item) && typeof item === 'object')
       .filter(job => typeof job.title === 'string' && typeof job.company === 'string' &&
         typeof job.matchScore === 'number' && job.matchScore >= 60 && job.matchScore <= 100 &&
         Array.isArray(job.matchingSkills) && Array.isArray(job.missingSkills) &&
@@ -66,13 +124,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         missingSkills: (job.missingSkills as unknown[]).filter((s): s is string => typeof s === 'string').slice(0, 12),
         reason: String(job.reason).slice(0, 240),
         applyLink: String(job.applyLink),
-        source: String(job.source || 'Google Search via Gemini').slice(0, 100),
+        source: String(job.source || `Web search via ${providerUsed}`).slice(0, 100),
       }));
     return res.status(200).json({
       jobs, demoMode: false,
       message: jobs.length
-        ? `Gemini searched the web and found ${jobs.length} grounded job match(es).`
-        : 'Gemini could not verify any current job detail pages with direct application links for this search. Try a broader role or location.',
+        ? `${providerUsed} searched the web and found ${jobs.length} source-verified job match(es).`
+        : `${providerUsed} could not verify current job detail pages with direct application links. Try a broader role or location.`,
     });
   } catch (error) {
     console.error('Gemini job discovery failed:', error);
