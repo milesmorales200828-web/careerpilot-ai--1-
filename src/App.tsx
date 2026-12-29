@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { AssistantModule } from './components/AssistantModule';
 import { DashboardModule } from './components/DashboardModule';
+import { ClassroomModule } from './components/ClassroomModule';
 import { EligibilityModule } from './components/EligibilityModule';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FloatingAiChatbox } from './components/FloatingAiChatbox';
@@ -711,6 +712,10 @@ function CareerPilotWorkspace() {
               onQuickAddSkill={handleQuickAddSkill}
               onBuildRoadmap={handleBuildRoadmap}
             />
+          )}
+
+          {activeSection === 'classroom' && (
+            <ClassroomModule profile={profile} />
           )}
 
           {activeSection === 'resources' && (
