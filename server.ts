@@ -1637,7 +1637,7 @@ Rules:
   });
 
   app.get('/api/classroom/runtimes', async (_req, res) => {
-    const pistonBaseUrl = (process.env.PISTON_API_URL || '').trim().replace(/\\/+$/, '');
+    const pistonBaseUrl = (process.env.PISTON_API_URL || '').trim().replace(/\/+$/, '');
     if (!pistonBaseUrl) return res.status(503).json({ error: 'The code runner is not configured. Set PISTON_API_URL to your self-hosted Piston instance.' });
     try {
       const response = await fetch(`${pistonBaseUrl}/api/v2/runtimes`, { signal: AbortSignal.timeout(10000) });
@@ -1654,7 +1654,7 @@ Rules:
   });
 
   app.post('/api/classroom/execute', async (req, res) => {
-    const pistonBaseUrl = (process.env.PISTON_API_URL || '').trim().replace(/\\/+$/, '');
+    const pistonBaseUrl = (process.env.PISTON_API_URL || '').trim().replace(/\/+$/, '');
     if (!pistonBaseUrl) return res.status(503).json({ error: 'The code runner is not configured. Set PISTON_API_URL to your self-hosted Piston instance.' });
     const language = sanitizeText(req.body?.language, 40);
     const version = sanitizeText(req.body?.version, 40);
