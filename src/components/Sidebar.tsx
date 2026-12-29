@@ -2,6 +2,7 @@ import {
   BarChart3,
   BookOpen,
   Briefcase,
+  Compass,
   LayoutDashboard,
   Sparkles,
   UserCheck,
@@ -64,12 +65,10 @@ export function Sidebar({
             onClick={() => handleSelect('dashboard')}
             className="flex items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded-lg"
           >
-            <img
-              src="/src/assets/images/career_mentor_emblem_1796996979759.jpg"
-              alt="CareerPilot AI compass emblem"
-              referrerPolicy="no-referrer"
-              className="w-8 h-8 rounded-lg object-cover border border-slate-200 dark:border-slate-700"
-            />
+            <span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-700 text-white shadow-lg shadow-blue-500/25 ring-1 ring-white/20">
+              <Compass className="h-5 w-5" strokeWidth={2.2} />
+              <span className="absolute inset-0 rounded-xl bg-white/10" aria-hidden="true" />
+            </span>
             <span className="font-display text-base font-semibold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
               CareerPilot
             </span>
