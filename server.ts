@@ -445,7 +445,7 @@ async function generateClassroomFallback(
       body: JSON.stringify({
         model: process.env.OPENAI_CLASSROOM_MODEL?.trim() || 'gpt-4o-mini',
         messages: [
-          { role: 'system', content: 'You are a careful, patient university professor. Return a complete lesson in Markdown. Be honest about source material you could not access.' },
+          { role: 'system', content: 'You are a careful, patient university professor. Return a complete lesson in clear plain text for reading aloud. Do not use Markdown, asterisks, hash headings, bullet symbols, tables, code fences, or horizontal separator lines. Use simple section names and short paragraphs. Be honest about source material you could not access.' },
           { role: 'user', content: prompt },
         ],
         temperature: 0.3,
@@ -466,7 +466,7 @@ async function generateClassroomFallback(
       body: JSON.stringify({
         model: process.env.CLAUDE_CLASSROOM_MODEL?.trim() || 'claude-haiku-4-5',
         max_tokens: 7000,
-        system: 'You are a careful, patient university professor. Return a complete lesson in Markdown. Be honest about source material you could not access.',
+        system: 'You are a careful, patient university professor. Return a complete lesson in clear plain text for reading aloud. Do not use Markdown, asterisks, hash headings, bullet symbols, tables, code fences, or horizontal separator lines. Use simple section names and short paragraphs. Be honest about source material you could not access.',
         messages: [{ role: 'user', content: prompt }],
       }),
       signal: timeout,
@@ -480,7 +480,7 @@ async function generateClassroomFallback(
       body: JSON.stringify({
         model: process.env.GROQ_CLASSROOM_MODEL?.trim() || 'openai/gpt-oss-20b',
         messages: [
-          { role: 'system', content: 'You are a careful, patient university professor. Return a complete lesson in Markdown. Be honest about source material you could not access.' },
+          { role: 'system', content: 'You are a careful, patient university professor. Return a complete lesson in clear plain text for reading aloud. Do not use Markdown, asterisks, hash headings, bullet symbols, tables, code fences, or horizontal separator lines. Use simple section names and short paragraphs. Be honest about source material you could not access.' },
           { role: 'user', content: prompt },
         ],
         temperature: 0.3,
@@ -502,7 +502,7 @@ async function generateClassroomFallback(
       body: JSON.stringify({
         model: getOpenRouterModel(),
         messages: [
-          { role: 'system', content: 'You are a careful, patient university professor. Return a complete lesson in Markdown. Be honest about source material you could not access.' },
+          { role: 'system', content: 'You are a careful, patient university professor. Return a complete lesson in clear plain text for reading aloud. Do not use Markdown, asterisks, hash headings, bullet symbols, tables, code fences, or horizontal separator lines. Use simple section names and short paragraphs. Be honest about source material you could not access.' },
           { role: 'user', content: prompt },
         ],
         temperature: 0.3,
@@ -1457,7 +1457,7 @@ Rules:
       '7. Finish with a concise revision summary, glossary, practice tasks, and a final self-test with answers.\n' +
       '8. Include a source coverage outline of sections actually inspected. If the source could not be fully inspected, list what could not be verified and never claim complete coverage.\n' +
       '9. Do not invent quotations, chapters, code, or details supposedly present in the source. Keep the lesson organised with clear headings and readable spacing.\n\n' +
-      'Return the lesson in Markdown.';
+      'Return the lesson as clean plain text only. Do not use Markdown formatting, asterisks, hash symbols, bullet points, numbered list markers, tables, code fences, or horizontal separator lines. Use clear short headings written as ordinary text, followed by simple paragraphs. For code examples, write the language name and then the code as plain text, followed by a spoken explanation. Make the lesson natural and easy for text-to-speech to read aloud.';
 
     const failures: string[] = [];
     const gemini = getGeminiClient();
