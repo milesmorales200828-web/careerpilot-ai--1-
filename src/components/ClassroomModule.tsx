@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Code2, FileText, Link2, Loader2, Play, Youtube } from 'lucide-react';
+import { BookOpen, Code2, FileText, Link2, Loader2, Play, Youtube, Volume2, Pause, Square } from 'lucide-react';
 import type { UserProfile } from '../types/career';
 
 type SourceKind = 'youtube' | 'website' | 'pdf' | 'text';
@@ -18,6 +18,27 @@ async function readApiJson(response: Response): Promise<any> {
   }
 }
 
+function toPlainLesson(raw: string): string {
+  return raw.replace(/\r\n/g, '\n')
+    .replace(/^\s*[-*_]{3,}\s*$/gm, '')
+    .replace(/^\s{0,3}#{1,6}\s*/gm, '')
+    .replace(/^\s*>\s?/gm, '')
+    .replace(/^\s*[-*+]\s+/gm, '')
+    .replace(/^\s*\d+[.)]\s+/gm, '')
+    .replace(/\*\*(.*?)\*\*/gs, '$1')
+    .replace(/\*(.*?)\*/gs, '$1')
+    .replace(/__(.*?)__/gs, '$1')
+    .replace(/_(.*?)_/gs, '$1')
+    .replace(/`{3}[^\n]*\n?/g, '')
+    .replace(/`/g, '')
+    .replace(/\[(.*?)\]\((https?:\/\/[^)]+)\)/g, '$1 ($2)')
+    .replace(/^\s*\|[-:| ]+\|\s*$/gm, '')
+    .replace(/^\s*\|/gm, '')
+    .replace(/\|\s*$/gm, '')
+    .replace(/\s*\|\s*/g, '    ')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+}
 interface ClassroomModuleProps {
   profile: UserProfile;
 }
@@ -43,6 +64,8 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
   const [expectedOutput, setExpectedOutput] = useState('');
   const [execution, setExecution] = useState<{ output: string; error: string; status: string } | null>(null);
   const [running, setRunning] = useState(false);
+  const [speechStatus, setSpeechStatus] = useState<'idle' | 'speaking' | 'paused'>('idle');
+  const plainLesson = useMemo(() => toPlainLesson(lesson), [lesson]);
 
   useEffect(() => {
     let active = true;
@@ -66,6 +89,36 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
   const selectedRuntime = useMemo(() => runtimes.find((item) => item.language === language), [runtimes, language]);
   const activeSource = SOURCE_OPTIONS.find((item) => item.id === sourceKind)!;
 
+  const stopVoice = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    setSpeechStatus('idle');
+  };
+
+  const speakLesson = () => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      setLessonError('Voice explanation is not supported in this browser. Try the latest Chrome or Edge.');
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(plainLesson);
+    utterance.lang = 'en-IN';
+    utterance.rate = 0.95;
+    utterance.onstart = () => setSpeechStatus('speaking');
+    utterance.onend = () => setSpeechStatus('idle');
+    utterance.onerror = () => setSpeechStatus('idle');
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const pauseVoice = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      if (speechStatus === 'paused') { window.speechSynthesis.resume(); setSpeechStatus('speaking'); }
+      else { window.speechSynthesis.pause(); setSpeechStatus('paused'); }
+    }
+  };
+
+  useEffect(() => () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+  }, []);
   const createLesson = async () => {
     if (!source.trim()) {
       setLessonError(sourceKind === 'text' ? 'Paste your learning material first.' : 'Enter a source link first.');
@@ -73,6 +126,7 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
     }
     setLoadingLesson(true);
     setLessonError('');
+    stopVoice();
     setLesson('');
     setExecution(null);
     try {
@@ -170,8 +224,15 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
       </section>
 
       {lesson && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-[#0D1428]">
-        <div className="mb-4 flex items-center gap-2"><BookOpen className="h-5 w-5 text-violet-500" /><h3 className="text-lg font-semibold">{lessonTitle}</h3></div>
-        <div className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-700 dark:text-slate-200">{lesson}</div>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2"><BookOpen className="h-5 w-5 text-violet-500" /><h3 className="text-lg font-semibold">{lessonTitle}</h3></div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={speakLesson} disabled={speechStatus === "speaking"} className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-3 py-2 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-50"><Volume2 className="h-4 w-4" />Explain with voice</button>
+            <button type="button" onClick={pauseVoice} disabled={speechStatus === "idle"} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 disabled:opacity-40"><Pause className="h-4 w-4" />{speechStatus === "paused" ? "Resume" : "Pause"}</button>
+            <button type="button" onClick={stopVoice} disabled={speechStatus === "idle"} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 disabled:opacity-40"><Square className="h-4 w-4" />Stop</button>
+          </div>
+        </div>
+        <div className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-700 dark:text-slate-200">{plainLesson}</div>
         <p className="mt-5 border-t border-slate-200 pt-3 text-xs text-slate-500 dark:border-slate-800">Coverage note: AI explains the content it can access. Check the lesson outline against the original source, especially if a link is restricted or incomplete.</p>
       </section>}
 
