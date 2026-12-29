@@ -120,11 +120,11 @@ export function FloatingAiChatbox({
         <button
           type="button"
           onClick={() => onToggleOpen(true)}
-          className="group relative flex items-center justify-center w-[76px] h-[76px] rounded-[26px] bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-700 hover:from-cyan-300 hover:via-blue-400 hover:to-indigo-600 text-white shadow-xl shadow-blue-600/40 hover:shadow-blue-500/60 hover:scale-105 active:scale-95 transition-all duration-300 border border-white/25"
+          className="group relative flex items-center justify-center w-[72px] h-[72px] rounded-[24px] bg-gradient-to-br from-[#0caaa5] via-[#277bd2] to-[#3949ab] hover:brightness-110 text-white shadow-xl shadow-teal-950/30 hover:shadow-teal-700/30 hover:scale-105 active:scale-95 transition-all duration-300 border border-white/30 ring-4 ring-teal-500/10"
           aria-label="Open AI Career Chatbox"
           title="Chat with CareerPilot AI"
         >
-          <img src="/careerpilot-chatbot-logo.svg" alt="" className="h-[68px] w-[68px] object-contain transition-transform duration-300 group-hover:-translate-y-0.5" />
+          <img src="/careerpilot-chatbot-logo.svg" alt="" className="h-[62px] w-[62px] object-contain transition-transform duration-300 group-hover:-translate-y-0.5" />
 
           {/* Online status indicator */}
           <span className="absolute w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white dark:border-slate-900 bottom-1 right-1" />
@@ -135,12 +135,12 @@ export function FloatingAiChatbox({
 
   return (
     <div
-      className="fixed bottom-3 right-3 left-3 sm:left-auto sm:bottom-6 sm:right-6 sm:w-[410px] h-[540px] max-h-[80vh] z-50 flex flex-col rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#0D1326] shadow-2xl shadow-slate-950/40 overflow-hidden"
+      className="fixed bottom-3 right-3 left-3 sm:left-auto sm:bottom-6 sm:right-6 sm:w-[410px] h-[540px] max-h-[80vh] z-50 flex flex-col rounded-2xl border border-teal-200/70 dark:border-slate-700/80 bg-white dark:bg-[#0b1727] shadow-2xl shadow-slate-950/40 overflow-hidden"
       role="dialog"
       aria-label="AI Career Chatbox"
     >
       {/* Header */}
-      <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#0A0F22] flex items-center justify-between gap-3 shrink-0">
+      <div className="px-4 py-3 border-b border-teal-100 dark:border-slate-800 bg-gradient-to-r from-teal-50 via-white to-blue-50 dark:from-[#102b35] dark:via-[#102033] dark:to-[#172044] flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <img src="/careerpilot-chatbot-logo.svg" alt="" className="h-10 w-10 shrink-0 object-contain" />
           <div className="min-w-0">
@@ -204,7 +204,7 @@ export function FloatingAiChatbox({
                   key={prompt}
                   type="button"
                   onClick={() => void askAssistant(prompt)}
-                  className="text-left px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#070B19] text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-violet-500 hover:text-violet-600 dark:hover:text-violet-300 transition-colors"
+                  className="text-left px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#070B19] text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-teal-500 hover:text-teal-700 dark:hover:text-teal-300 transition-colors"
                 >
                   {prompt}
                 </button>
@@ -220,7 +220,7 @@ export function FloatingAiChatbox({
               <div
                 className={`max-w-[88%] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm space-y-2 ${
                   msg.role === 'user'
-                    ? 'bg-violet-600 text-white'
+                    ? 'bg-gradient-to-br from-teal-600 to-blue-600 text-white'
                     : 'border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#070B19] text-slate-800 dark:text-slate-200'
                 }`}
               >
@@ -273,12 +273,12 @@ export function FloatingAiChatbox({
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask about jobs, skills, or roadmaps..."
           maxLength={2000}
-          className="flex-1 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#070B19] text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+          className="flex-1 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#070B19] text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
         />
         <button
           type="submit"
           disabled={!input.trim() || sending}
-          className="inline-flex items-center justify-center p-2.5 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white transition-colors shrink-0"
+          className="inline-flex items-center justify-center p-2.5 rounded-lg bg-gradient-to-r from-teal-600 to-blue-600 hover:brightness-110 disabled:opacity-50 text-white transition-colors shrink-0"
           aria-label="Send message"
         >
           <Send className="w-4 h-4" />
