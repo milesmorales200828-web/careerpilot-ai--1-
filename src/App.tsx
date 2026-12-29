@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { AssistantModule } from './components/AssistantModule';
 import { DashboardModule } from './components/DashboardModule';
@@ -6,6 +6,7 @@ import { EligibilityModule } from './components/EligibilityModule';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FloatingAiChatbox } from './components/FloatingAiChatbox';
 import { JobSearchModule } from './components/JobSearchModule';
+import { JobAlertsPanel, type JobAlert } from './components/JobAlertsPanel';
 import { ProfileModule } from './components/ProfileModule';
 import { ResourcesModule } from './components/ResourcesModule';
 import { Sidebar } from './components/Sidebar';
@@ -141,6 +142,46 @@ function CareerPilotWorkspace() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatboxOpen, setChatboxOpen] = useState(false);
   const [pendingChatPrompt, setPendingChatPrompt] = useState<string | null>(null);
+  const [jobAlertsOpen, setJobAlertsOpen] = useState(false);
+  const [jobAlerts, setJobAlerts] = useState<JobAlert[]>([]);
+  const [jobScanLoading, setJobScanLoading] = useState(false);
+  const [jobScanDemoMode, setJobScanDemoMode] = useState(false);
+  const [jobScanMessage, setJobScanMessage] = useState('');
+  const [jobAlertsRead, setJobAlertsRead] = useState(false);
+  const autoJobScanStarted = useRef(false);
+
+  const scanJobs = async () => {
+    const targetRole = profile.careerPreferences.trim() || profile.interests[0] || 'Software Developer';
+    if (profile.skills.length === 0) {
+      setJobScanMessage('Add skills in Skill Assessment to get personalised job matches.');
+      setJobAlertsOpen(true);
+      return;
+    }
+    setJobScanLoading(true);
+    setJobScanMessage('');
+    try {
+      const response = await fetch('/api/scan-jobs', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ skills: profile.skills.map((skill) => skill.name), targetRole, location: profile.city || profile.country || 'India' }),
+      });
+      const payload = await response.json() as { jobs?: JobAlert[]; demoMode?: boolean; message?: string; error?: string };
+      if (!response.ok) throw new Error(payload.error || 'Job scan failed. Please try again.');
+      setJobAlerts(Array.isArray(payload.jobs) ? payload.jobs : []);
+      setJobScanDemoMode(Boolean(payload.demoMode));
+      setJobScanMessage(payload.message || (payload.jobs?.length ? 'Scan complete. These roles match at least 60% of your listed skills.' : 'No roles reached the 60% match threshold.'));
+      setJobAlertsRead(false);
+    } catch (error) {
+      setJobScanMessage(error instanceof Error ? error.message : 'Unable to scan jobs right now.');
+    } finally {
+      setJobScanLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeSection !== 'dashboard' || autoJobScanStarted.current || profile.skills.length === 0) return;
+    autoJobScanStarted.current = true;
+    void scanJobs();
+  }, [activeSection, profile.skills]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -537,6 +578,8 @@ function CareerPilotWorkspace() {
           onSignIn={() => void handleSignIn()}
           onSignOut={() => void handleSignOut()}
           onGoToProfile={() => navigateToSection('profile')}
+          unreadJobCount={jobAlertsRead ? 0 : jobAlerts.length}
+          onOpenJobAlerts={() => { setJobAlertsOpen(true); setJobAlertsRead(true); }}
         />
 
         {authBannerError && (
@@ -656,6 +699,16 @@ function CareerPilotWorkspace() {
           )}
         </main>
       </div>
+
+      <JobAlertsPanel
+        open={jobAlertsOpen}
+        onClose={() => setJobAlertsOpen(false)}
+        jobs={jobAlerts}
+        loading={jobScanLoading}
+        demoMode={jobScanDemoMode}
+        message={jobScanMessage}
+        onScan={() => void scanJobs()}
+      />
 
       {activeSection !== 'assistant' && (
         <FloatingAiChatbox
