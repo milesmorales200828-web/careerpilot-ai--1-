@@ -884,7 +884,7 @@ export function ProfileModule({
               <Check className="w-4 h-4" />
               <span>{saving ? 'Saving...' : 'Complete & Save Profile'}</span>
             </button>
-          )}
+          ) : null}
         </div>
 
         {hasUnsavedChanges && (
