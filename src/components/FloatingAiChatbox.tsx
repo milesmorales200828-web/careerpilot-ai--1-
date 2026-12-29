@@ -142,7 +142,7 @@ export function FloatingAiChatbox({
       {/* Header */}
       <div className="px-4 py-3 border-b border-teal-100 dark:border-slate-800 bg-gradient-to-r from-teal-50 via-white to-blue-50 dark:from-[#102b35] dark:via-[#102033] dark:to-[#172044] flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <img src="/careerpilot-chatbot-logo.svg" alt="" className="h-10 w-10 shrink-0 object-contain" />
+          <img src={chatbotLogo} alt="CareerPilot AI chatbot" className="h-10 w-10 shrink-0 object-contain" />
           <div className="min-w-0">
             <div className="font-display text-sm font-semibold text-slate-900 dark:text-white truncate">
               AI Career Chatbox
