@@ -31,10 +31,10 @@ export function JobAlertsPanel({ open, onClose, jobs, loading, demoMode, message
         </div>
 
         <div className="border-b border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-[#0B1225]">
-          <div className="mb-4 flex items-center gap-2 text-xs font-medium text-violet-700 dark:text-violet-300"><Sparkles className="h-4 w-4" /> Your profile-powered job matching agent</div>
+          <div className="mb-4 flex items-center gap-2 text-xs font-medium text-violet-700 dark:text-violet-300"><Sparkles className="h-4 w-4" /> Gemini-powered web discovery and skill matching</div>
           <button type="button" onClick={onScan} disabled={loading} className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-violet-600/20 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-70">
             {loading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <BriefcaseBusiness className="h-4 w-4" />}
-            {loading ? 'AI Agent scanning live LinkedIn & job feeds...' : 'Scan Jobs Now'}
+            {loading ? 'Gemini is searching live job listings...' : 'Scan Jobs Now'}
           </button>
           {message && <p className={`mt-3 rounded-lg px-3 py-2 text-xs leading-relaxed ${message.toLowerCase().includes('failed') || message.toLowerCase().includes('error') || message.toLowerCase().includes('missing') ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800/70 dark:text-slate-300'}`}>{message}</p>}
           {demoMode && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">Demo samples only — these are not verified live vacancies.</p>}
