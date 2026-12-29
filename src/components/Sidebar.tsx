@@ -3,12 +3,16 @@ import {
   BookOpen,
   Briefcase,
   GraduationCap,
+  MessageSquare,
+  Search,
+  UserCheck,
   LayoutDashboard,
   Sparkles,
   Wrench,
   X,
 } from 'lucide-react';
 import type { AppSection } from '../types/career';
+import compassLogo from '../assets/careerpilot-compass.svg';
 
 interface SidebarProps {
   activeSection: AppSection;
@@ -22,10 +26,13 @@ interface SidebarProps {
 
 const NAV_ITEMS: { id: AppSection; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'profile', label: 'User Profile', icon: UserCheck },
   { id: 'skills', label: 'Skill Assessment', icon: Wrench },
   { id: 'eligibility', label: 'AI Eligibility', icon: Sparkles },
+  { id: 'search', label: 'Job Search', icon: Search },
   { id: 'gap', label: 'Skill Gap Analysis', icon: BarChart3 },
   { id: 'resources', label: 'RESOURCES', icon: BookOpen },
+  { id: 'assistant', label: 'Career Assistant', icon: MessageSquare },
   { id: 'classroom', label: 'AI Classroom', icon: GraduationCap },
 ];
 
@@ -64,7 +71,7 @@ export function Sidebar({
             onClick={() => handleSelect('dashboard')}
             className="flex items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded-lg"
           >
-            <img src="/careerpilot-compass.svg" alt="CareerPilot AI logo" className="h-10 w-10 object-contain drop-shadow-[0_5px_12px_rgba(15,159,154,0.24)]" />
+            <img src={compassLogo} alt="CareerPilot AI compass logo" className="h-10 w-10 object-contain drop-shadow-[0_5px_12px_rgba(15,159,154,0.24)]" />
             <span className="font-display text-base font-semibold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
               CareerPilot <span className="bg-gradient-to-r from-cyan-500 via-blue-500 to-fuchsia-500 bg-clip-text text-transparent">AI</span>
             </span>

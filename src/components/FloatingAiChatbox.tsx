@@ -4,7 +4,6 @@ import {
     ExternalLink,
   Loader2,
   Maximize2,
-  MessageSquare,
   Send,
   Trash2,
   X,
@@ -12,6 +11,7 @@ import {
 import { postJson } from '../lib/api';
 import type { ChatMessage, JobRoleGuidance, UserProfile } from '../types/career';
 import { FormattedChatContent } from './FormattedChatContent';
+import chatbotLogo from '../assets/careerpilot-chatbot-logo.svg';
 
 interface FloatingAiChatboxProps {
   profile: UserProfile;
@@ -124,7 +124,7 @@ export function FloatingAiChatbox({
           aria-label="Open AI Career Chatbox"
           title="Chat with CareerPilot AI"
         >
-          <img src="/careerpilot-chatbot-logo.svg" alt="" className="h-[62px] w-[62px] object-contain transition-transform duration-300 group-hover:-translate-y-0.5" />
+          <img src={chatbotLogo} alt="CareerPilot AI chatbot" className="h-[62px] w-[62px] object-contain transition-transform duration-300 group-hover:-translate-y-0.5" />
 
           {/* Online status indicator */}
           <span className="absolute w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white dark:border-slate-900 bottom-1 right-1" />
@@ -142,7 +142,7 @@ export function FloatingAiChatbox({
       {/* Header */}
       <div className="px-4 py-3 border-b border-teal-100 dark:border-slate-800 bg-gradient-to-r from-teal-50 via-white to-blue-50 dark:from-[#102b35] dark:via-[#102033] dark:to-[#172044] flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <img src="/careerpilot-chatbot-logo.svg" alt="" className="h-10 w-10 shrink-0 object-contain" />
+          <img src={chatbotLogo} alt="CareerPilot AI chatbot" className="h-10 w-10 shrink-0 object-contain" />
           <div className="min-w-0">
             <div className="font-display text-sm font-semibold text-slate-900 dark:text-white truncate">
               AI Career Chatbox
