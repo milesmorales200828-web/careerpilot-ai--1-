@@ -17,13 +17,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const openaiKey = process.env.OPENAI_API_KEY;
 
   try {
-    const body = req.body as { skills?: unknown; targetRole?: unknown; location?: unknown };
+    const body = req.body as { skills?: unknown; targetRole?: unknown; location?: unknown; experienceLevel?: unknown };
     const skills = Array.isArray(body?.skills) ? [...new Set(body.skills.filter((s): s is string => typeof s === 'string').map(s => s.trim()).filter(Boolean))].slice(0, 60) : [];
     const targetRole = typeof body?.targetRole === 'string' ? body.targetRole.trim().slice(0, 120) : '';
     const location = typeof body?.location === 'string' && body.location.trim() ? body.location.trim().slice(0, 100) : 'India';
-    if (!targetRole || !skills.length) return fail(res, 400, 'Add a target role and at least one skill before scanning.');
+    const experienceLevel = typeof body?.experienceLevel === 'string' ? body.experienceLevel.trim().slice(0, 60) : 'Fresher / Entry-level';
+    if (!targetRole || !location || !skills.length) return fail(res, 400, 'Add a target role and at least one skill before scanning.');
 
-    const prompt = `Use Google Search to find up to 6 currently published, real fresher / entry-level job vacancies for the role "${targetRole}" in "${location}". Prefer direct employer career pages or established job boards such as LinkedIn, Indeed, Naukri and company career sites. Search recent listings and do not invent jobs. Only include listings with a genuine job detail or application URL found in search results; do not use generic search pages, guessed URLs, or fabricated apply links. If a listing's date or fresher eligibility cannot be confirmed, do not claim it is verified or fresher-only. Match each vacancy against the student's skills: ${JSON.stringify(skills)}. Give a conservative score based on explicit requirements and skill overlap; include only scores >=60. matchingSkills must come from the student's skills. missingSkills are important job requirements not in the student's skills. Do not penalize lack of experience alone. Return ONLY a JSON array, no markdown, with objects: {title, company, matchScore, matchingSkills, missingSkills, reason, applyLink, source}. reason must be one concise specific sentence. If no reliable listing is found, return []. Never invent details or links.`;
+    const prompt = `Use Google Search to find up to 6 currently published, real job vacancies for the experience level "${experienceLevel}" for the role "${targetRole}" in "${location}". Prefer direct employer career pages or established job boards such as LinkedIn, Indeed, Naukri and company career sites. Search recent listings and do not invent jobs. Only include listings with a genuine job detail or application URL found in search results; do not use generic search pages, guessed URLs, or fabricated apply links. If a listing's date or fresher eligibility cannot be confirmed, do not claim it is verified or fresher-only. Match each vacancy against the student's skills: ${JSON.stringify(skills)}. Give a conservative score based on explicit requirements and skill overlap; include only scores >=60. matchingSkills must come from the student's skills. missingSkills are important job requirements not in the student's skills. Do not penalize lack of experience alone. Return ONLY a JSON array, no markdown, with objects: {title, company, matchScore, matchingSkills, missingSkills, reason, applyLink, source}. reason must be one concise specific sentence. If no reliable listing is found, return []. Never invent details or links.`;
     type RawJob = Record<string, unknown>;
     let rawAnswer = '';
     let sourceUrls: string[] = [];
@@ -234,12 +235,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             totalListings,
             targetRole,
             location,
-            requiredEntryLevelEvidence: true,
+            experienceLevel,
           });
           return noResults(
             res,
             totalListings
-              ? 'AI providers are currently unavailable. The public job board responded, but it had no listings we could verify for this role, location, and entry-level eligibility. Please try a broader role or location later.'
+              ? 'AI providers are currently unavailable. The public job board responded, but it had no listings we could verify for this role, location, and experience level. Please try a broader role or location later.'
               : 'AI providers are currently unavailable, and the public job board returned no listings. Please try again later.'
           );
         }
