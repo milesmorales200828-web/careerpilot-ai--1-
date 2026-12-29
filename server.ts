@@ -1637,8 +1637,10 @@ Rules:
   });
 
   app.get('/api/classroom/runtimes', async (_req, res) => {
+    const pistonBaseUrl = (process.env.PISTON_API_URL || '').trim().replace(/\\/+$/, '');
+    if (!pistonBaseUrl) return res.status(503).json({ error: 'The code runner is not configured. Set PISTON_API_URL to your self-hosted Piston instance.' });
     try {
-      const response = await fetch('https://emkc.org/api/v2/piston/runtimes', { signal: AbortSignal.timeout(10000) });
+      const response = await fetch(`${pistonBaseUrl}/api/v2/runtimes`, { signal: AbortSignal.timeout(10000) });
       if (!response.ok) return res.status(502).json({ error: 'The coding language service is temporarily unavailable.' });
       const runtimes = await response.json() as Array<{ language?: string; version?: string; aliases?: string[] }>;
       const safeRuntimes = runtimes
@@ -1652,6 +1654,8 @@ Rules:
   });
 
   app.post('/api/classroom/execute', async (req, res) => {
+    const pistonBaseUrl = (process.env.PISTON_API_URL || '').trim().replace(/\\/+$/, '');
+    if (!pistonBaseUrl) return res.status(503).json({ error: 'The code runner is not configured. Set PISTON_API_URL to your self-hosted Piston instance.' });
     const language = sanitizeText(req.body?.language, 40);
     const version = sanitizeText(req.body?.version, 40);
     const code = typeof req.body?.code === 'string' ? req.body.code : '';
@@ -1663,7 +1667,7 @@ Rules:
     if (stdin.length > 4000) return res.status(413).json({ error: 'Test input is too long. Keep it under 4,000 characters.' });
 
     try {
-      const runtimeResponse = await fetch('https://emkc.org/api/v2/piston/runtimes', { signal: AbortSignal.timeout(8000) });
+      const runtimeResponse = await fetch(`${pistonBaseUrl}/api/v2/runtimes`, { signal: AbortSignal.timeout(8000) });
       if (!runtimeResponse.ok) return res.status(502).json({ error: 'Unable to verify the selected compiler runtime.' });
       const runtimeList = await runtimeResponse.json() as Array<{ language?: string; version?: string }>;
       const runtime = runtimeList.find((item) => item.language === language && item.version === version);
@@ -1673,7 +1677,7 @@ Rules:
       const extension = extensionByLanguage[language.toLowerCase()] || 'txt';
       const fileName = language.toLowerCase() === 'java' ? 'Main.java' : 'main.' + extension;
 
-      const executionResponse = await fetch('https://emkc.org/api/v2/piston/execute', {
+      const executionResponse = await fetch(`${pistonBaseUrl}/api/v2/execute`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
