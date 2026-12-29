@@ -69,10 +69,9 @@ export function Sidebar({
             className="flex items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded-lg"
           >
             <img
-              src="/src/assets/images/career_mentor_emblem_1796996979759.jpg"
-              alt="CareerPilot AI compass emblem"
-              referrerPolicy="no-referrer"
-              className="w-8 h-8 rounded-lg object-cover border border-slate-200 dark:border-slate-700"
+              src="/src/assets/careerpilot-compass.svg"
+              alt="CareerPilot AI compass logo"
+              className="w-10 h-10 object-contain drop-shadow-[0_5px_12px_rgba(15,159,154,0.24)]"
             />
             <span className="font-display text-base font-semibold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
               CareerPilot
