@@ -49,7 +49,7 @@ async function runPythonInBrowser(code: string, stdin: string) {
       const moduleUrl = 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.mjs';
       const pyodideModule = await import(/* @vite-ignore */ moduleUrl);
       return pyodideModule.loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/' });
-    })();
+    })().catch((error) => { pyodideLoader = null; throw error; });
   }
   const pyodide = await pyodideLoader;
   let stdout = '';
@@ -71,7 +71,7 @@ async function runJavaScriptInBrowser(code: string, stdin: string) {
   frame.setAttribute('sandbox', 'allow-scripts');
   frame.title = 'Isolated JavaScript code runner';
   frame.style.display = 'none';
-  frame.srcdoc = \`<!doctype html><meta charset="utf-8"><script>
+  frame.srcdoc = `<!doctype html><meta charset="utf-8"><script>
     window.addEventListener('message', async (event) => {
       const data = event.data || {};
       if (data.type !== 'careerpilot-run') return;
@@ -88,14 +88,14 @@ async function runJavaScriptInBrowser(code: string, stdin: string) {
         window.parent.postMessage({ type: 'careerpilot-result', id: data.id, stdout, stderr: stderr + (error && error.stack ? error.stack : String(error)), code: 1 }, '*');
       }
     });
-  <\\/script>\`;
+  </script>`;
   document.body.appendChild(frame);
   try {
     await new Promise<void>((resolve, reject) => {
       const timer = window.setTimeout(() => reject(new Error('JavaScript runner took too long to start.')), 5000);
       frame.onload = () => { window.clearTimeout(timer); resolve(); };
     });
-    const id = \`cp-\${Date.now()}-\${Math.random().toString(36).slice(2)}\`;
+    const id = `cp-\${Date.now()}-\${Math.random().toString(36).slice(2)}`;
     return await new Promise<{ stdout: string; stderr: string; code: number }>((resolve, reject) => {
       const timer = window.setTimeout(() => { window.removeEventListener('message', receive); reject(new Error('Code execution timed out after 10 seconds.')); }, 10000);
       const receive = (event: MessageEvent) => {
