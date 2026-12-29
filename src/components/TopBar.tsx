@@ -53,7 +53,6 @@ export function TopBar({
           <Menu className="w-5 h-5" />
         </button>
 
-
         <div className="flex items-center gap-2 text-sm min-w-0">
           <span className="hidden md:inline text-slate-400 dark:text-slate-500 whitespace-nowrap">
             CareerPilot
@@ -68,26 +67,6 @@ export function TopBar({
       </div>
 
       <div className="flex items-center gap-2.5 shrink-0">
-        <button
-          type="button"
-          onClick={onOpenJobAlerts}
-          aria-label={unreadJobCount > 0 ? `Open AI job alerts, ${unreadJobCount} unread` : 'Open AI job alerts'}
-          title="AI Job Alerts"
-          className="relative rounded-lg border border-slate-200 p-2 text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800"
-        >
-          <Bell className="h-4 w-4" />
-          {unreadJobCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">{unreadJobCount > 9 ? '9+' : unreadJobCount}</span>}
-        </button>
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          className="p-2 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-          title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-        >
-          {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-        </button>
-
         {authLoading ? (
           <span className="text-xs text-slate-500 dark:text-slate-400 px-3">Checking account...</span>
         ) : user ? (
@@ -95,7 +74,9 @@ export function TopBar({
             <button
               type="button"
               onClick={onGoToProfile}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors text-xs font-medium text-slate-700 dark:text-slate-200 max-w-[180px]"
+              aria-label="Open user profile"
+              title="User Profile"
+              className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors text-xs font-medium text-slate-700 dark:text-slate-200 max-w-[180px]"
             >
               {user.photoURL ? (
                 <img
@@ -128,6 +109,27 @@ export function TopBar({
             <span>Sign In with Google</span>
           </button>
         )}
+
+        <button
+          type="button"
+          onClick={onOpenJobAlerts}
+          aria-label={unreadJobCount > 0 ? `Open AI job alerts, ${unreadJobCount} unread` : 'Open AI job alerts'}
+          title="AI Job Alerts"
+          className="relative rounded-lg border border-slate-200 p-2 text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800"
+        >
+          <Bell className="h-4 w-4" />
+          {unreadJobCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">{unreadJobCount > 9 ? '9+' : unreadJobCount}</span>}
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          className="p-2 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+        >
+          {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+        </button>
       </div>
     </header>
   );
