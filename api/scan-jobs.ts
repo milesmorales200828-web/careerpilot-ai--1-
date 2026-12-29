@@ -194,7 +194,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           data?: Array<{ title?: string; company_name?: string; description?: string; url?: string; location?: string; remote?: boolean; tags?: string[]; job_types?: string[]; created_at?: string }>;
         };
         const roleTerms = targetRole.toLowerCase().split(/[^a-z0-9+#.]+/).filter(term => term.length > 2);
-        const entryLevelPattern = /\b(fresher|entry[ -]?level|graduate|junior|intern(ship)?|trainee|0\s*[-–to]+\s*1\s*years?|no experience)\b/i;
+        const entryLevelPattern = /\b(fresher|entry[ -]?level|graduate|junior|intern(ship)?|trainee|0\s*[-–to]+\s*[12]\s*years?|no experience)\b/i;
         const normalizedLocation = location.toLowerCase();
         const boardJobs = (boardData.data || []).map(item => {
           const description = String(item.description || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&amp;|&#39;|&quot;/g, ' ').replace(/\s+/g, ' ').trim();
