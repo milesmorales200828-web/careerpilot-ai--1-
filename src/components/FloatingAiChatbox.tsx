@@ -1,9 +1,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  Bot,
-  Compass,
-  ExternalLink,
+    ExternalLink,
   Loader2,
   Maximize2,
   MessageSquare,
@@ -126,12 +124,7 @@ export function FloatingAiChatbox({
           aria-label="Open AI Career Chatbox"
           title="Chat with CareerPilot AI"
         >
-          <>
-            <Bot className="w-12 h-12 transition-transform duration-300 group-hover:-translate-y-0.5" strokeWidth={1.8} />
-            <span className="absolute left-1/2 top-[37px] -translate-x-1/2 flex h-[17px] w-[17px] items-center justify-center rounded-full bg-white text-blue-700 shadow-sm ring-1 ring-blue-200">
-              <Compass className="h-[13px] w-[13px]" strokeWidth={2.4} />
-            </span>
-          </>
+          <img src="/careerpilot-chatbot-logo.svg" alt="" className="h-[68px] w-[68px] object-contain transition-transform duration-300 group-hover:-translate-y-0.5" />
 
           {/* Online status indicator */}
           <span className="absolute w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white dark:border-slate-900 bottom-1 right-1" />
@@ -149,9 +142,7 @@ export function FloatingAiChatbox({
       {/* Header */}
       <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#0A0F22] flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-700 text-white shadow-md shadow-blue-500/20 ring-1 ring-white/20">
-            <Compass className="h-5 w-5" strokeWidth={2.2} />
-          </span>
+          <img src="/careerpilot-chatbot-logo.svg" alt="" className="h-10 w-10 shrink-0 object-contain" />
           <div className="min-w-0">
             <div className="font-display text-sm font-semibold text-slate-900 dark:text-white truncate">
               AI Career Chatbox
