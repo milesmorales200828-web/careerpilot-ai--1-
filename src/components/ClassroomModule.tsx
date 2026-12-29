@@ -121,6 +121,7 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
   const [lessonError, setLessonError] = useState('');
   const [runtimes, setRuntimes] = useState<Runtime[]>([]);
   const [language, setLanguage] = useState('');
+  const [languageSearch, setLanguageSearch] = useState('');
   const [code, setCode] = useState('');
   const [stdin, setStdin] = useState('');
   const [expectedOutput, setExpectedOutput] = useState('');
@@ -139,6 +140,7 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
   }, []);
 
   const selectedRuntime = useMemo(() => runtimes.find((item) => item.language === language), [runtimes, language]);
+  const filteredRuntimes = useMemo(() => runtimes.filter((item) => `${item.language} ${item.version} ${(item.aliases || []).join(' ')}`.toLowerCase().includes(languageSearch.trim().toLowerCase())), [runtimes, languageSearch]);
   const activeSource = SOURCE_OPTIONS.find((item) => item.id === sourceKind)!;
 
   const stopVoice = () => {
@@ -282,12 +284,30 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#0D1428]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-5 dark:border-slate-800">
           <div className="flex items-center gap-2"><Code2 className="h-5 w-5 text-emerald-500" /><div><h3 className="font-semibold">2. Coding practice lab</h3><p className="text-xs text-slate-500">Write your solution, run it, and inspect the output.</p></div></div>
-          <div className="flex items-center gap-2">
-            <label htmlFor="classroom-language" className="text-xs text-slate-500">Language</label>
-            <select id="classroom-language" value={language} onChange={(event) => setLanguage(event.target.value)} className="max-w-[190px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950" disabled={!runtimes.length}>
-              {!runtimes.length && <option value="">Loading languages...</option>}
-              {runtimes.map((runtime) => <option key={runtime.language} value={runtime.language}>{runtime.language} ({runtime.version})</option>)}
+          <div className="flex flex-col gap-2 sm:min-w-[250px]">
+            <label htmlFor="classroom-language-search" className="text-xs text-slate-500">Search languages</label>
+            <input
+              id="classroom-language-search"
+              type="search"
+              value={languageSearch}
+              onChange={(event) => setLanguageSearch(event.target.value)}
+              placeholder="Type Python, JavaScript..."
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-violet-500 dark:border-slate-700 dark:bg-slate-950"
+              disabled={!runtimes.length}
+            />
+            <select
+              id="classroom-language"
+              aria-label="Select programming language"
+              value={language}
+              onChange={(event) => setLanguage(event.target.value)}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+              disabled={!filteredRuntimes.length}
+            >
+              {filteredRuntimes.length
+                ? filteredRuntimes.map((runtime) => <option key={runtime.language} value={runtime.language}>{runtime.language} ({runtime.version})</option>)
+                : <option value="">No matching language</option>}
             </select>
+            <p className="text-[11px] text-slate-500">{filteredRuntimes.length} language{filteredRuntimes.length === 1 ? '' : 's'} found</p>
           </div>
         </div>
         <div className="grid gap-0 lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,0.8fr)]">
