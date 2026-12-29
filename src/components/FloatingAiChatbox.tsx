@@ -1,6 +1,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
+  Compass,
   ExternalLink,
   Loader2,
   Maximize2,
@@ -124,7 +125,7 @@ export function FloatingAiChatbox({
           aria-label="Open AI Career Chatbox"
           title="Chat with CareerPilot AI"
         >
-          <MessageSquare className="w-7 h-7 transition-transform duration-300 group-hover:rotate-[-8deg]" />
+          <Compass className="w-7 h-7 transition-transform duration-300 group-hover:rotate-[-12deg]" strokeWidth={2.1} />
 
           {/* Online status indicator */}
           <span className="absolute w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white dark:border-slate-900 bottom-0.5 right-0.5" />
@@ -142,12 +143,9 @@ export function FloatingAiChatbox({
       {/* Header */}
       <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#0A0F22] flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <img
-            src="/src/assets/images/career_mentor_emblem_1796996979759.jpg"
-            alt="CareerPilot AI advisor"
-            referrerPolicy="no-referrer"
-            className="w-8 h-8 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
-          />
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-700 text-white shadow-md shadow-blue-500/20 ring-1 ring-white/20">
+            <Compass className="h-5 w-5" strokeWidth={2.2} />
+          </span>
           <div className="min-w-0">
             <div className="font-display text-sm font-semibold text-slate-900 dark:text-white truncate">
               AI Career Chatbox
