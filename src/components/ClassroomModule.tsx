@@ -1,0 +1,194 @@
+import { useEffect, useMemo, useState } from 'react';
+import { BookOpen, Code2, FileText, Link2, Loader2, Play, Send, Youtube } from 'lucide-react';
+import type { UserProfile } from '../types/career';
+
+type SourceKind = 'youtube' | 'website' | 'pdf' | 'text';
+type Runtime = { language: string; version: string; aliases?: string[] };
+
+interface ClassroomModuleProps {
+  profile: UserProfile;
+}
+
+const SOURCE_OPTIONS: { id: SourceKind; label: string; icon: typeof Link2; placeholder: string }[] = [
+  { id: 'youtube', label: 'YouTube', icon: Youtube, placeholder: 'Paste a public YouTube video URL...' },
+  { id: 'website', label: 'Website', icon: Link2, placeholder: 'Paste a public article or documentation URL...' },
+  { id: 'pdf', label: 'PDF link', icon: FileText, placeholder: 'Paste a direct, publicly accessible PDF URL...' },
+  { id: 'text', label: 'Paste text', icon: FileText, placeholder: 'Paste your lesson material, notes, or course content here...' },
+];
+
+export function ClassroomModule({ profile }: ClassroomModuleProps) {
+  const [sourceKind, setSourceKind] = useState<SourceKind>('youtube');
+  const [source, setSource] = useState('');
+  const [lesson, setLesson] = useState('');
+  const [lessonTitle, setLessonTitle] = useState('');
+  const [loadingLesson, setLoadingLesson] = useState(false);
+  const [lessonError, setLessonError] = useState('');
+  const [runtimes, setRuntimes] = useState<Runtime[]>([]);
+  const [language, setLanguage] = useState('');
+  const [code, setCode] = useState('');
+  const [stdin, setStdin] = useState('');
+  const [execution, setExecution] = useState<{ output: string; error: string; status: string } | null>(null);
+  const [running, setRunning] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/classroom/runtimes')
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Could not load coding languages.');
+        if (active && Array.isArray(data.runtimes)) {
+          setRuntimes(data.runtimes);
+          const preferred = data.runtimes.find((item: Runtime) => item.language === 'python3')
+            || data.runtimes.find((item: Runtime) => item.language === 'javascript');
+          if (preferred) setLanguage(preferred.language);
+        }
+      })
+      .catch(() => {
+        if (active) setExecution({ output: '', error: 'The code runner is temporarily unavailable. You can still study lessons.', status: 'Unavailable' });
+      });
+    return () => { active = false; };
+  }, []);
+
+  const selectedRuntime = useMemo(() => runtimes.find((item) => item.language === language), [runtimes, language]);
+  const activeSource = SOURCE_OPTIONS.find((item) => item.id === sourceKind)!;
+
+  const createLesson = async () => {
+    if (!source.trim()) {
+      setLessonError(sourceKind === 'text' ? 'Paste your learning material first.' : 'Enter a source link first.');
+      return;
+    }
+    setLoadingLesson(true);
+    setLessonError('');
+    setLesson('');
+    setExecution(null);
+    try {
+      const response = await fetch('/api/ai/classroom/teach', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sourceType: sourceKind,
+          source: source.trim(),
+          targetRole: profile.careerPreferences || profile.interests[0] || 'General programming',
+          skills: profile.skills.map((skill) => skill.name).slice(0, 25),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Unable to prepare this lesson.');
+      setLesson(data.lesson || '');
+      setLessonTitle(data.title || 'Your AI Classroom lesson');
+    } catch (error) {
+      setLessonError(error instanceof Error ? error.message : 'Unable to prepare this lesson.');
+    } finally {
+      setLoadingLesson(false);
+    }
+  };
+
+  const runCode = async () => {
+    if (!language || !selectedRuntime) {
+      setExecution({ output: '', error: 'Choose a language after the compiler finishes loading.', status: 'Not run' });
+      return;
+    }
+    if (!code.trim()) {
+      setExecution({ output: '', error: 'Write your solution in the editor before submitting.', status: 'Not run' });
+      return;
+    }
+    setRunning(true);
+    setExecution(null);
+    try {
+      const response = await fetch('/api/classroom/execute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ language, version: selectedRuntime.version, code, stdin }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Code execution failed.');
+      const compileOutput = data.compile?.output || '';
+      const runOutput = data.run?.output || '';
+      const errorOutput = [data.compile?.stderr, data.run?.stderr, data.compile?.code !== 0 ? data.compile?.output : '', data.run?.code !== 0 ? data.run?.output : ''].filter(Boolean).join('\n');
+      setExecution({
+        output: [compileOutput, runOutput].filter(Boolean).join('\n') || '(Program finished with no output.)',
+        error: errorOutput,
+        status: data.run?.signal ? 'Stopped' : data.run?.code === 0 ? 'Completed' : 'Check errors',
+      });
+    } catch (error) {
+      setExecution({ output: '', error: error instanceof Error ? error.message : 'Code execution failed.', status: 'Failed' });
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-6">
+      <section className="rounded-2xl border border-violet-500/20 bg-gradient-to-br from-violet-600/10 via-blue-500/5 to-transparent p-6 sm:p-8">
+        <div className="flex items-center gap-3">
+          <div className="rounded-xl bg-violet-600 p-3 text-white"><BookOpen className="h-6 w-6" /></div>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-500">CareerPilot learning studio</p>
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white">AI Classroom</h2>
+          </div>
+        </div>
+        <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300">
+          Bring a learning resource. Your AI professor will organise it into a structured lesson, explain concepts step by step, and create coding practice when the topic involves programming.
+        </p>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-[#0D1428]">
+        <div className="mb-4 flex items-center gap-2"><Link2 className="h-5 w-5 text-violet-500" /><h3 className="font-semibold">1. Choose your learning source</h3></div>
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+          {SOURCE_OPTIONS.map((option) => {
+            const Icon = option.icon;
+            return <button key={option.id} type="button" onClick={() => { setSourceKind(option.id); setSource(''); setLessonError(''); }} className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-medium transition-colors ${sourceKind === option.id ? 'border-violet-500 bg-violet-500/10 text-violet-600 dark:text-violet-300' : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'}`}>
+              <Icon className="h-4 w-4" />{option.label}
+            </button>;
+          })}
+        </div>
+        <textarea value={source} onChange={(event) => setSource(event.target.value)} rows={sourceKind === 'text' ? 8 : 3} placeholder={activeSource.placeholder} className="mt-4 w-full rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-900 outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" />
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-slate-500">Use public links you have permission to access. Some protected videos or files may not be readable.</p>
+          <button type="button" onClick={() => void createLesson()} disabled={loadingLesson || !source.trim()} className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50">
+            {loadingLesson ? <Loader2 className="h-4 w-4 animate-spin" /> : <BookOpen className="h-4 w-4" />}{loadingLesson ? 'Preparing lesson...' : 'Teach me this resource'}
+          </button>
+        </div>
+        {lessonError && <p className="mt-3 text-sm text-rose-500">{lessonError}</p>}
+      </section>
+
+      {lesson && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-[#0D1428]">
+        <div className="mb-4 flex items-center gap-2"><BookOpen className="h-5 w-5 text-violet-500" /><h3 className="text-lg font-semibold">{lessonTitle}</h3></div>
+        <div className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-700 dark:text-slate-200">{lesson}</div>
+        <p className="mt-5 border-t border-slate-200 pt-3 text-xs text-slate-500 dark:border-slate-800">Coverage note: AI explains the content it can access. Check the lesson outline against the original source, especially if a link is restricted or incomplete.</p>
+      </section>}
+
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-[#0D1428]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-5 dark:border-slate-800">
+          <div className="flex items-center gap-2"><Code2 className="h-5 w-5 text-emerald-500" /><div><h3 className="font-semibold">2. Coding practice lab</h3><p className="text-xs text-slate-500">Write your solution, run it, and inspect the output.</p></div></div>
+          <div className="flex items-center gap-2">
+            <label htmlFor="classroom-language" className="text-xs text-slate-500">Language</label>
+            <select id="classroom-language" value={language} onChange={(event) => setLanguage(event.target.value)} className="max-w-[190px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950" disabled={!runtimes.length}>
+              {!runtimes.length && <option value="">Loading languages...</option>}
+              {runtimes.map((runtime) => <option key={runtime.language} value={runtime.language}>{runtime.language} ({runtime.version})</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="grid gap-0 lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,0.8fr)]">
+          <div className="min-w-0 border-b border-slate-200 dark:border-slate-800 lg:border-b-0 lg:border-r">
+            <div className="flex items-center justify-between bg-slate-50 px-4 py-2 text-xs text-slate-500 dark:bg-slate-950"><span>solution.{language || 'code'}</span><span>Editable code editor</span></div>
+            <textarea spellCheck={false} value={code} onChange={(event) => setCode(event.target.value)} placeholder={`// Write your ${language || 'program'} solution here...\n// Example: print("Hello, world!")`} className="min-h-[320px] w-full resize-y bg-slate-950 p-4 font-mono text-sm leading-6 text-emerald-100 outline-none placeholder:text-slate-600" />
+            <div className="border-t border-slate-800 bg-slate-950 p-4">
+              <label htmlFor="classroom-stdin" className="mb-2 block text-xs text-slate-400">Custom input (stdin), if required</label>
+              <textarea id="classroom-stdin" value={stdin} onChange={(event) => setStdin(event.target.value)} rows={2} placeholder="Enter test input here..." className="w-full rounded-lg border border-slate-700 bg-slate-900 p-3 font-mono text-xs text-slate-100 outline-none focus:border-violet-500" />
+            </div>
+          </div>
+          <div className="min-w-0 p-4">
+            <div className="mb-3 flex items-center justify-between"><h4 className="font-semibold">Run result</h4><button type="button" onClick={() => { setCode(''); setStdin(''); setExecution(null); }} className="text-xs text-slate-500 hover:text-violet-500">Clear editor</button></div>
+            <button type="button" onClick={() => void runCode()} disabled={running || !language} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"><Play className="h-4 w-4" />{running ? 'Running safely...' : 'Run / Submit code'}</button>
+            {execution ? <div className="mt-4 space-y-3">
+              <div className="flex items-center justify-between"><span className="text-xs text-slate-500">Execution status</span><span className={`rounded-full px-2 py-1 text-xs font-semibold ${execution.status === 'Completed' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-amber-500/10 text-amber-500'}`}>{execution.status}</span></div>
+              {execution.output && <div><p className="mb-1 text-xs font-semibold text-slate-500">Output</p><pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-950 p-3 font-mono text-xs text-emerald-200">{execution.output}</pre></div>}
+              {execution.error && <div><p className="mb-1 text-xs font-semibold text-rose-500">Errors / feedback</p><pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-rose-950/30 p-3 font-mono text-xs text-rose-300">{execution.error}</pre></div>}
+            </div> : <p className="mt-4 text-xs leading-5 text-slate-500">Your code runs in an external isolated execution service. Never paste passwords, API keys, or private data into code examples.</p>}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
