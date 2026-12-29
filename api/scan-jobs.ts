@@ -6,70 +6,110 @@ type MatchedJob = {
 };
 
 const sampleJobs: MatchedJob[] = [
-  { title: 'Junior Software Developer', company: 'Sample Demo Company', matchScore: 82, matchingSkills: ['JavaScript', 'React', 'Git'], missingSkills: ['TypeScript'], reason: 'Your web development skills align with this entry-level role.', applyLink: 'https://www.google.com/search?q=junior+software+developer+jobs+India', source: 'Sample demo — not a live vacancy' },
-  { title: 'Graduate Data Analyst', company: 'Sample Demo Company', matchScore: 74, matchingSkills: ['SQL', 'Excel', 'Python'], missingSkills: ['Power BI'], reason: 'Your data and spreadsheet skills provide a useful foundation for this role.', applyLink: 'https://www.google.com/search?q=graduate+data+analyst+jobs+India', source: 'Sample demo — not a live vacancy' },
+  { title: 'Junior Software Developer', company: 'Sample Demo Company', matchScore: 82, matchingSkills: ['JavaScript', 'React', 'Git'], missingSkills: ['TypeScript'], reason: 'Your web development skills are relevant to this entry-level role; build TypeScript experience to strengthen your application.', applyLink: 'https://www.google.com/search?q=junior+software+developer+jobs+India', source: 'DEMO SAMPLE — not a verified vacancy' },
+  { title: 'Graduate Data Analyst', company: 'Sample Demo Company', matchScore: 74, matchingSkills: ['SQL', 'Excel', 'Python'], missingSkills: ['Power BI'], reason: 'Your data and spreadsheet skills are a useful foundation for this graduate role.', applyLink: 'https://www.google.com/search?q=graduate+data+analyst+jobs+India', source: 'DEMO SAMPLE — not a verified vacancy' },
 ];
 
-function fallback(res: VercelResponse, reason: string) {
-  return res.status(200).json({ jobs: sampleJobs, demoMode: true, message: reason });
+function demo(res: VercelResponse, message: string) {
+  return res.status(200).json({ jobs: sampleJobs, demoMode: true, message });
+}
+
+function fail(res: VercelResponse, status: number, message: string) {
+  return res.status(status).json({ error: message, jobs: [], demoMode: false });
+}
+
+function cleanJson(text: string): string {
+  return text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed. Use POST.' });
+
   const rapidKey = process.env.RAPIDAPI_KEY;
   const geminiKey = process.env.GEMINI_API_KEY;
-  if (!rapidKey || !geminiKey) return fallback(res, 'Demo mode: add RAPIDAPI_KEY and GEMINI_API_KEY to enable live matching.');
+  if (!rapidKey || !geminiKey) return demo(res, 'Demo mode is active because RAPIDAPI_KEY or GEMINI_API_KEY is missing. Add both keys in Vercel to scan live vacancies.');
 
   try {
     const body = req.body as { skills?: unknown; targetRole?: unknown; location?: unknown };
-    const skills = Array.isArray(body?.skills) ? body.skills.filter((s): s is string => typeof s === 'string').slice(0, 60) : [];
+    const skills = Array.isArray(body?.skills)
+      ? [...new Set(body.skills.filter((s): s is string => typeof s === 'string').map((s) => s.trim()).filter(Boolean))].slice(0, 60)
+      : [];
     const targetRole = typeof body?.targetRole === 'string' ? body.targetRole.trim().slice(0, 120) : '';
     const location = typeof body?.location === 'string' && body.location.trim() ? body.location.trim().slice(0, 100) : 'India';
-    if (!targetRole || skills.length === 0) return res.status(400).json({ error: 'Add a target role and at least one skill before scanning.' });
+    if (!targetRole || skills.length === 0) return fail(res, 400, 'Add a target role and at least one skill before scanning.');
 
     const query = encodeURIComponent(`${targetRole} ${location}`);
     const jobsResponse = await fetch(`https://jsearch.p.rapidapi.com/search?query=${query}&num_pages=1`, {
       headers: { 'X-RapidAPI-Key': rapidKey, 'X-RapidAPI-Host': 'jsearch.p.rapidapi.com' },
+      signal: AbortSignal.timeout(15000),
     });
-    if (!jobsResponse.ok) {
-      if (jobsResponse.status === 429 || jobsResponse.status >= 500) return fallback(res, 'Demo mode: the live job feed is temporarily rate-limited or unavailable.');
-      throw new Error(`JSearch request failed (${jobsResponse.status}).`);
-    }
+
+    if (jobsResponse.status === 429) return demo(res, 'JSearch rate limit reached. Showing clearly labelled demo samples; try again after your RapidAPI quota resets.');
+    if (jobsResponse.status === 403) return fail(res, 502, 'RapidAPI rejected this request (403). Check that the JSearch API is subscribed and RAPIDAPI_KEY is correct.');
+    if (!jobsResponse.ok) return fail(res, 502, `JSearch could not return jobs (HTTP ${jobsResponse.status}). Check your RapidAPI plan and key.`);
+
     const jobsPayload = await jobsResponse.json() as { data?: Array<Record<string, unknown>> };
     const jobs = (jobsPayload.data || []).slice(0, 6).map((job) => ({
       title: String(job.job_title || 'Role not specified'),
       company: String(job.employer_name || 'Company not specified'),
-      description: String(job.job_description || '').slice(0, 1400),
+      description: String(job.job_description || '').slice(0, 1600),
       applyLink: String(job.job_apply_link || job.job_google_link || ''),
       source: String(job.job_publisher || 'JSearch'),
-    })).filter((job) => job.applyLink.startsWith('https://'));
+    })).filter((job) => /^https:\/\//i.test(job.applyLink));
 
-    if (!jobs.length) return fallback(res, 'Demo mode: no suitable live listings were returned for this search.');
+    if (!jobs.length) return fail(res, 200, 'JSearch responded successfully but returned no listings with a valid application link for this search. Try a broader target role or another location.');
 
-    const prompt = `You are a careful fresher job matching assistant. Compare the student's skills to these job listings. Return ONLY a valid JSON array, no markdown. Include only jobs with matchScore >= 60. Each object must have exactly: title, company, matchScore (integer 0-100), matchingSkills (string array), missingSkills (string array), reason (one concise sentence), applyLink, source. Never invent skills or links. Use the supplied applyLink exactly. Student skills: ${JSON.stringify(skills)}. Listings: ${JSON.stringify(jobs)}`;
+    const prompt = `Act as a precise fresher-job matching analyst. Match the student's actual skills against the requirements in each supplied job description. Do not assume a skill just because it is common in the industry. Score with this rubric: 90-100 = most essential requirements clearly covered; 75-89 = strong fit with a few gaps; 60-74 = reasonable entry-level fit with meaningful gaps; below 60 = exclude. Count only explicit skill overlap or clear equivalent technologies. matchingSkills must be selected from the student's supplied skills (preserve their names); missingSkills must be important requirements mentioned in the job description but absent from the student's skills. Do not penalize a fresher for years of experience alone. Return ONLY a JSON array, no markdown, with objects containing exactly: title, company, matchScore (integer 0-100), matchingSkills (string array), missingSkills (string array), reason (one specific concise sentence explaining the score), applyLink, source. Include only matchScore >= 60. Never invent jobs, skills, companies, or links; copy title, company, applyLink and source exactly from the matching listing. Student target role: ${targetRole}. Student location: ${location}. Student skills: ${JSON.stringify(skills)}. Listings: ${JSON.stringify(jobs)}`;
     const aiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, responseMimeType: 'application/json' } }),
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
+      }),
+      signal: AbortSignal.timeout(20000),
     });
+
+    if (aiResponse.status === 429) return demo(res, 'Gemini rate limit reached. Showing clearly labelled demo samples; try again after the Gemini quota resets.');
     if (!aiResponse.ok) {
-      if (aiResponse.status === 429 || aiResponse.status >= 500) return fallback(res, 'Demo mode: Gemini is temporarily rate-limited or unavailable.');
-      throw new Error(`Gemini request failed (${aiResponse.status}).`);
+      const providerMessage = (await aiResponse.text()).slice(0, 500);
+      return fail(res, 502, `Gemini matching failed (HTTP ${aiResponse.status}). ${providerMessage}`);
     }
+
     const aiPayload = await aiResponse.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-    let output = aiPayload.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
-    output = output.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-    const parsed = JSON.parse(output);
-    if (!Array.isArray(parsed)) throw new Error('Gemini returned an unexpected response.');
-    const validJobs = parsed.filter((job): job is MatchedJob =>
-      job && typeof job.title === 'string' && typeof job.company === 'string' &&
-      Number.isFinite(job.matchScore) && job.matchScore >= 60 &&
+    const output = cleanJson(aiPayload.candidates?.[0]?.content?.parts?.[0]?.text || '[]');
+    const parsed: unknown = JSON.parse(output);
+    if (!Array.isArray(parsed)) return fail(res, 502, 'Gemini returned an invalid response. Please scan again.');
+
+    const allowedLinks = new Set(jobs.map((job) => job.applyLink));
+    const allowedTitles = new Set(jobs.map((job) => job.title));
+    const allowedCompanies = new Set(jobs.map((job) => job.company));
+    const normalized = parsed.filter((job): job is MatchedJob =>
+      Boolean(job) && typeof job === 'object' &&
+      typeof job.title === 'string' && allowedTitles.has(job.title) &&
+      typeof job.company === 'string' && allowedCompanies.has(job.company) &&
+      Number.isFinite(job.matchScore) && job.matchScore >= 60 && job.matchScore <= 100 &&
       Array.isArray(job.matchingSkills) && Array.isArray(job.missingSkills) &&
-      typeof job.reason === 'string' && typeof job.applyLink === 'string' &&
-      /^https:\/\//i.test(job.applyLink),
-    ).slice(0, 6);
-    return res.status(200).json({ jobs: validJobs, demoMode: false });
+      typeof job.reason === 'string' && typeof job.applyLink === 'string' && allowedLinks.has(job.applyLink),
+    ).slice(0, 6).map((job) => ({
+      ...job,
+      matchScore: Math.round(job.matchScore),
+      matchingSkills: job.matchingSkills.filter((skill): skill is string => typeof skill === 'string' && skills.some((s) => s.toLowerCase() === skill.toLowerCase())),
+      missingSkills: job.missingSkills.filter((skill): skill is string => typeof skill === 'string').slice(0, 8),
+      reason: job.reason.slice(0, 220),
+      source: jobs.find((item) => item.applyLink === job.applyLink)?.source || 'JSearch',
+    }));
+
+    return res.status(200).json({
+      jobs: normalized,
+      demoMode: false,
+      message: normalized.length
+        ? `Live scan complete: ${normalized.length} job(s) met the 60% skill-match threshold.`
+        : 'Live listings were found, but none reached the 60% skill-match threshold. Try another target role.',
+    });
   } catch (error) {
     console.error('Job scan failed:', error);
-    return fallback(res, 'Demo mode: the live scan could not complete. Check API keys and provider status.');
+    if (error instanceof Error && error.name === 'TimeoutError') return fail(res, 504, 'The job scan timed out. Please try again.');
+    return fail(res, 502, error instanceof Error ? error.message : 'Unexpected job scan error. Please try again.');
   }
 }
