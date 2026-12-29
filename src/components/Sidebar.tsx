@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import type { AppSection } from '../types/career';
+import compassLogo from '../assets/careerpilot-compass.svg';
 
 interface SidebarProps {
   activeSection: AppSection;
@@ -69,7 +70,7 @@ export function Sidebar({
             className="flex items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded-lg"
           >
             <img
-              src="/src/assets/careerpilot-compass.svg"
+              src={compassLogo}
               alt="CareerPilot AI compass logo"
               className="w-10 h-10 object-contain drop-shadow-[0_5px_12px_rgba(15,159,154,0.24)]"
             />
