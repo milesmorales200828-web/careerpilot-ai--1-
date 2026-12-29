@@ -8,11 +8,16 @@ export interface JobAlert {
 
 interface JobAlertsPanelProps {
   open: boolean; onClose: () => void; jobs: JobAlert[]; loading: boolean;
-  demoMode: boolean; message: string; onScan: () => void;
+  demoMode: boolean; message: string;
+  initialTargetRole: string; initialLocation: string; skills: string[];
+  onScan: (targetRole: string, location: string, experienceLevel: string) => void;
 }
 
-export function JobAlertsPanel({ open, onClose, jobs, loading, demoMode, message, onScan }: JobAlertsPanelProps) {
+export function JobAlertsPanel({ open, onClose, jobs, loading, demoMode, message, initialTargetRole, initialLocation, skills, onScan }: JobAlertsPanelProps) {
   const [filter, setFilter] = useState<'all' | 'strong' | 'good'>('all');
+  const [targetRole, setTargetRole] = useState(initialTargetRole);
+  const [location, setLocation] = useState(initialLocation);
+  const [experienceLevel, setExperienceLevel] = useState('Fresher / Entry-level');
   const visibleJobs = useMemo(() => jobs.filter((job) =>
     filter === 'all' || (filter === 'strong' ? job.matchScore >= 80 : job.matchScore >= 60 && job.matchScore < 80)
   ), [jobs, filter]);
@@ -31,8 +36,25 @@ export function JobAlertsPanel({ open, onClose, jobs, loading, demoMode, message
         </div>
 
         <div className="border-b border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-[#0B1225]">
-          <div className="mb-4 flex items-center gap-2 text-xs font-medium text-violet-700 dark:text-violet-300"><Sparkles className="h-4 w-4" /> Gemini-powered web discovery and skill matching</div>
-          <button type="button" onClick={onScan} disabled={loading} className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-violet-600/20 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-70">
+          <div className="mb-4 flex items-center gap-2 text-xs font-medium text-violet-700 dark:text-violet-300"><Sparkles className="h-4 w-4" /> AI-powered web discovery and skill matching</div>
+          <div className="mb-4 grid gap-3 sm:grid-cols-2">
+            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Target job role
+              <input value={targetRole} onChange={(event) => setTargetRole(event.target.value)} placeholder="e.g. Software Tester" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-normal text-slate-900 outline-none focus:border-violet-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+            </label>
+            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Preferred location
+              <input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="e.g. Vijayawada, India or Remote" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-normal text-slate-900 outline-none focus:border-violet-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+            </label>
+            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 sm:col-span-2">Experience level
+              <select value={experienceLevel} onChange={(event) => setExperienceLevel(event.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-normal text-slate-900 outline-none focus:border-violet-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+                <option>Fresher / Entry-level</option><option>Internship</option><option>0–2 years</option><option>Any experience level</option>
+              </select>
+            </label>
+          </div>
+          <div className="mb-4 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-slate-900/70">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Matching against profile skills ({skills.length})</p>
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{skills.length ? skills.join(' · ') : 'No skills added yet. Add skills in Skill Assessment first.'}</p>
+          </div>
+          <button type="button" onClick={() => onScan(targetRole.trim(), location.trim(), experienceLevel)} disabled={loading || !targetRole.trim() || !location.trim() || !skills.length} className="flex w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-violet-600/20 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-70">
             {loading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <BriefcaseBusiness className="h-4 w-4" />}
             {loading ? 'Gemini is searching live job listings...' : 'Scan Jobs Now'}
           </button>
