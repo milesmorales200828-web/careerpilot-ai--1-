@@ -114,16 +114,7 @@ function CareerPilotWorkspace() {
   });
 
   const [profile, setProfile] = useState<UserProfile>(loadInitialGuestProfile);
-  const [activeSection, setActiveSection] = useState<AppSection>(() => {
-    const initial = loadInitialGuestProfile();
-    let skipped = false;
-    try {
-      skipped = localStorage.getItem(ONBOARDING_SKIPPED_KEY) === 'true';
-    } catch {
-      skipped = false;
-    }
-    return !initial.profileCompleted && !skipped ? 'profile' : 'dashboard';
-  });
+  const [activeSection, setActiveSection] = useState<AppSection>('dashboard');
   const [sectionHistory, setSectionHistory] = useState<AppSection[]>([]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -133,17 +124,6 @@ function CareerPilotWorkspace() {
     setActiveSection(nextSection);
   };
 
-  const handleGoBack = () => {
-    if (sectionHistory.length > 0) {
-      const previous = sectionHistory[sectionHistory.length - 1];
-      setSectionHistory((history) => history.slice(0, -1));
-      setActiveSection(previous);
-      return;
-    }
-    if (activeSection !== 'dashboard') {
-      setActiveSection('dashboard');
-    }
-  };
 
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -210,11 +190,7 @@ function CareerPilotWorkspace() {
         }
 
         setProfile(loadedProfile);
-        if (!loadedProfile.profileCompleted) {
-          setActiveSection('profile');
-        } else {
-          setActiveSection((prev) => (prev === 'profile' ? 'dashboard' : prev));
-        }
+        // Keep the dashboard as the landing screen; profile setup is available from navigation.
 
         const [jobs, roadmaps, searches, chats] = await Promise.all([
           listSavedJobs(firebaseUser.uid, loadedProfile),
@@ -537,13 +513,6 @@ function CareerPilotWorkspace() {
   };
 
   const profileCompletion = computeProfileCompletion(profile);
-  const canGoBack = sectionHistory.length > 0 || activeSection !== 'dashboard';
-  const backSection: AppSection | undefined =
-    sectionHistory.length > 0
-      ? sectionHistory[sectionHistory.length - 1]
-      : activeSection !== 'dashboard'
-        ? 'dashboard'
-        : undefined;
 
   return (
     <div className="min-h-screen flex bg-slate-50 dark:bg-[#070B19] text-slate-900 dark:text-slate-100">
@@ -560,9 +529,6 @@ function CareerPilotWorkspace() {
       <div className="flex-1 flex flex-col min-w-0">
         <TopBar
           activeSection={activeSection}
-          canGoBack={canGoBack}
-          backSection={backSection}
-          onGoBack={handleGoBack}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           theme={theme}
           onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
