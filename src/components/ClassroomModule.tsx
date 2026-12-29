@@ -42,25 +42,25 @@ function toPlainLesson(raw: string): string {
 
 
 async function runCodeInBrowser(language: string, code: string, stdin: string) {
-  const workerSource = \`
+  const workerSource = `
     self.onmessage = async (event) => {
       const { language, code, stdin } = event.data;
       let stdout = '';
       let stderr = '';
-      const inputLines = String(stdin || '').split(/\\\\r?\\\\n/);
-      const write = (...values) => { stdout += values.map(value => typeof value === 'string' ? value : JSON.stringify(value)).join(' ') + '\\\\n'; };
+      const inputLines = String(stdin || '').split(/\\r?\\n/);
+      const write = (...values) => { stdout += values.map(value => typeof value === 'string' ? value : JSON.stringify(value)).join(' ') + '\\n'; };
       const safeConsole = {
         log: write,
         info: write,
-        warn: (...values) => { stderr += values.join(' ') + '\\\\n'; },
-        error: (...values) => { stderr += values.join(' ') + '\\\\n'; },
+        warn: (...values) => { stderr += values.join(' ') + '\\n'; },
+        error: (...values) => { stderr += values.join(' ') + '\\n'; },
       };
       try {
         if (language === 'python3') {
           importScripts('https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js');
           const pyodide = await loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/' });
-          pyodide.setStdout({ batched: (value) => { stdout += value + '\\\\n'; } });
-          pyodide.setStderr({ batched: (value) => { stderr += value + '\\\\n'; } });
+          pyodide.setStdout({ batched: (value) => { stdout += value + '\\n'; } });
+          pyodide.setStderr({ batched: (value) => { stderr += value + '\\n'; } });
           pyodide.setStdin({ stdin: () => inputLines.length ? inputLines.shift() : null });
           await pyodide.runPythonAsync(code);
         } else {
@@ -72,7 +72,7 @@ async function runCodeInBrowser(language: string, code: string, stdin: string) {
         self.postMessage({ stdout, stderr: stderr + (error && error.stack ? error.stack : String(error)), code: 1 });
       }
     };
-  \`;
+  `;
   const workerUrl = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }));
   const worker = new Worker(workerUrl);
   try {
