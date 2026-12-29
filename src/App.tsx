@@ -189,10 +189,10 @@ function CareerPilotWorkspace() {
   };
 
   useEffect(() => {
-    if (activeSection !== 'dashboard' || autoJobScanStarted.current || profile.skills.length === 0) return;
+    if (authLoading || activeSection !== 'dashboard' || autoJobScanStarted.current || profile.skills.length === 0) return;
     autoJobScanStarted.current = true;
     void scanJobs();
-  }, [activeSection, profile.skills]);
+  }, [authLoading, activeSection, profile.skills]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
