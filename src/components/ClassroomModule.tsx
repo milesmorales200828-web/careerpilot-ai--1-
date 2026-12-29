@@ -27,6 +27,7 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
   const [language, setLanguage] = useState('');
   const [code, setCode] = useState('');
   const [stdin, setStdin] = useState('');
+  const [expectedOutput, setExpectedOutput] = useState('');
   const [execution, setExecution] = useState<{ output: string; error: string; status: string } | null>(null);
   const [running, setRunning] = useState(false);
 
@@ -105,10 +106,13 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
       const compileOutput = data.compile?.output || '';
       const runOutput = data.run?.output || '';
       const errorOutput = [data.compile?.stderr, data.run?.stderr, data.compile?.code !== 0 ? data.compile?.output : '', data.run?.code !== 0 ? data.run?.output : ''].filter(Boolean).join('\n');
+      const actualOutput = runOutput.trim();
+      const hasExpectedOutput = expectedOutput.trim().length > 0;
+      const outputMatches = hasExpectedOutput && actualOutput === expectedOutput.trim();
       setExecution({
         output: [compileOutput, runOutput].filter(Boolean).join('\n') || '(Program finished with no output.)',
         error: errorOutput,
-        status: data.run?.signal ? 'Stopped' : data.run?.code === 0 ? 'Completed' : 'Check errors',
+        status: data.run?.signal ? 'Stopped' : data.run?.code !== 0 ? 'Check errors' : hasExpectedOutput ? (outputMatches ? 'Test passed' : 'Test failed') : 'Completed',
       });
     } catch (error) {
       setExecution({ output: '', error: error instanceof Error ? error.message : 'Code execution failed.', status: 'Failed' });
@@ -176,13 +180,15 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
             <div className="border-t border-slate-800 bg-slate-950 p-4">
               <label htmlFor="classroom-stdin" className="mb-2 block text-xs text-slate-400">Custom input (stdin), if required</label>
               <textarea id="classroom-stdin" value={stdin} onChange={(event) => setStdin(event.target.value)} rows={2} placeholder="Enter test input here..." className="w-full rounded-lg border border-slate-700 bg-slate-900 p-3 font-mono text-xs text-slate-100 outline-none focus:border-violet-500" />
+              <label htmlFor="classroom-expected" className="mb-2 mt-3 block text-xs text-slate-400">Expected output (optional, for checking a test)</label>
+              <textarea id="classroom-expected" value={expectedOutput} onChange={(event) => setExpectedOutput(event.target.value)} rows={2} placeholder="Paste the expected output to compare..." className="w-full rounded-lg border border-slate-700 bg-slate-900 p-3 font-mono text-xs text-slate-100 outline-none focus:border-violet-500" />
             </div>
           </div>
           <div className="min-w-0 p-4">
-            <div className="mb-3 flex items-center justify-between"><h4 className="font-semibold">Run result</h4><button type="button" onClick={() => { setCode(''); setStdin(''); setExecution(null); }} className="text-xs text-slate-500 hover:text-violet-500">Clear editor</button></div>
+            <div className="mb-3 flex items-center justify-between"><h4 className="font-semibold">Run result</h4><button type="button" onClick={() => { setCode(''); setStdin(''); setExpectedOutput(''); setExecution(null); }} className="text-xs text-slate-500 hover:text-violet-500">Clear editor</button></div>
             <button type="button" onClick={() => void runCode()} disabled={running || !language} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"><Play className="h-4 w-4" />{running ? 'Running safely...' : 'Run / Submit code'}</button>
             {execution ? <div className="mt-4 space-y-3">
-              <div className="flex items-center justify-between"><span className="text-xs text-slate-500">Execution status</span><span className={`rounded-full px-2 py-1 text-xs font-semibold ${execution.status === 'Completed' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-amber-500/10 text-amber-500'}`}>{execution.status}</span></div>
+              <div className="flex items-center justify-between"><span className="text-xs text-slate-500">Execution status</span><span className={`rounded-full px-2 py-1 text-xs font-semibold ${execution.status === 'Completed' || execution.status === 'Test passed' ? 'bg-emerald-500/10 text-emerald-500' : execution.status === 'Test failed' ? 'bg-rose-500/10 text-rose-500' : 'bg-amber-500/10 text-amber-500'}`}>{execution.status}</span></div>
               {execution.output && <div><p className="mb-1 text-xs font-semibold text-slate-500">Output</p><pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-950 p-3 font-mono text-xs text-emerald-200">{execution.output}</pre></div>}
               {execution.error && <div><p className="mb-1 text-xs font-semibold text-rose-500">Errors / feedback</p><pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-rose-950/30 p-3 font-mono text-xs text-rose-300">{execution.error}</pre></div>}
             </div> : <p className="mt-4 text-xs leading-5 text-slate-500">Your code runs in an external isolated execution service. Never paste passwords, API keys, or private data into code examples.</p>}
