@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none">
+<defs>
+ <linearGradient id="rim" x1="80" y1="110" x2="930" y2="900" gradientUnits="userSpaceOnUse"><stop stop-color="#0878FF"/><stop offset="1" stop-color="#0050E8"/></linearGradient>
+ <linearGradient id="cyan" x1="100" y1="160" x2="900" y2="860" gradientUnits="userSpaceOnUse"><stop stop-color="#00D8F5"/><stop offset="1" stop-color="#00A9F0"/></linearGradient>
+ <linearGradient id="needle" x1="270" y1="760" x2="740" y2="280" gradientUnits="userSpaceOnUse"><stop stop-color="#FFB900"/><stop offset="1" stop-color="#FF4B00"/></linearGradient>
+ <linearGradient id="needle2" x1="280" y1="760" x2="740" y2="280" gradientUnits="userSpaceOnUse"><stop stop-color="#FFD000"/><stop offset="1" stop-color="#FF8A00"/></linearGradient>
+</defs>
+<circle cx="512" cy="512" r="500" stroke="url(#rim)" stroke-width="56"/>
+<circle cx="512" cy="512" r="432" stroke="url(#cyan)" stroke-width="46" stroke-dasharray="470 42 470 42 470 42 470 42" transform="rotate(-45 512 512)"/>
+<path d="M488 56h48v96l-24 24-24-24V56ZM968 488v48h-96l-24-24 24-24h96ZM488 968v-96l24-24 24 24v96h-48ZM56 488h96l24 24-24 24H56v-48Z" fill="#0568F5"/>
+<path d="m738 284-158 294-294 158 158-294 294-158Z" fill="url(#needle)"/>
+<path d="m738 284-158 294-147-147 294-147Z" fill="url(#needle2)"/>
+<circle cx="512" cy="512" r="45" fill="#05070D"/><circle cx="512" cy="512" r="24" stroke="#0878FF" stroke-width="9"/>
+<path d="M761 207c19 58 27 66 58 55-31 11-39 19-58 77-19-58-27-66-58-77 31 11 39 3 58-55Z" fill="#FF9D00"/>
+<path d="M904 880c8 24 12 28 25 24-13 4-17 8-25 32-8-24-12-28-25-32 13 4 17 0 25-24Z" fill="#FFF"/>
+</svg>
