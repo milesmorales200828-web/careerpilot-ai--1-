@@ -9,6 +9,18 @@
   --cp-accent-strong: #087f86;
   --cp-violet: #5264d9;
   --cp-canvas: #f4f7fb;
+  /* Replace the old purple accent with a calm teal-to-ocean palette across Tailwind utilities. */
+  --color-violet-50: #effcf9;
+  --color-violet-100: #d7f7f0;
+  --color-violet-200: #b1eee3;
+  --color-violet-300: #7ce0d2;
+  --color-violet-400: #43cbbf;
+  --color-violet-500: #20b3aa;
+  --color-violet-600: #0f948f;
+  --color-violet-700: #117873;
+  --color-violet-800: #145f5d;
+  --color-violet-900: #164f4e;
+  --color-violet-950: #082f32;
 }
 .dark {
   color-scheme: dark;
