@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Bell, BriefcaseBusiness, ExternalLink, Filter, LoaderCircle, MapPin, Sparkles, X } from 'lucide-react';
 
 export interface JobAlert {
@@ -18,6 +18,8 @@ export function JobAlertsPanel({ open, onClose, jobs, loading, demoMode, message
   const [targetRole, setTargetRole] = useState(initialTargetRole);
   const [location, setLocation] = useState(initialLocation);
   const [experienceLevel, setExperienceLevel] = useState('Fresher / Entry-level');
+  useEffect(() => { if (initialTargetRole) setTargetRole(initialTargetRole); }, [initialTargetRole]);
+  useEffect(() => { if (initialLocation) setLocation(initialLocation); }, [initialLocation]);
   const visibleJobs = useMemo(() => jobs.filter((job) =>
     filter === 'all' || (filter === 'strong' ? job.matchScore >= 80 : job.matchScore >= 60 && job.matchScore < 80)
   ), [jobs, filter]);
