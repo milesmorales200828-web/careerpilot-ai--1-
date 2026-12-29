@@ -27,7 +27,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const location = typeof body?.location === 'string' && body.location.trim() ? body.location.trim().slice(0, 100) : 'India';
     if (!targetRole || skills.length === 0) return res.status(400).json({ error: 'Add a target role and at least one skill before scanning.' });
 
-    const query = encodeURIComponent(`${targetRole} ${location} fresher entry level`);
+    const query = encodeURIComponent(`${targetRole} ${location}`);
     const jobsResponse = await fetch(`https://jsearch.p.rapidapi.com/search?query=${query}&num_pages=1`, {
       headers: { 'X-RapidAPI-Key': rapidKey, 'X-RapidAPI-Host': 'jsearch.p.rapidapi.com' },
     });
