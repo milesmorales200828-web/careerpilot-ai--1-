@@ -149,11 +149,18 @@ function CareerPilotWorkspace() {
   const [jobScanMessage, setJobScanMessage] = useState('');
   const [jobAlertsRead, setJobAlertsRead] = useState(false);
   const autoJobScanStarted = useRef(false);
+  // Prevent an older in-flight search from restoring alerts after skills change.
+  const jobScanRequestId = useRef(0);
 
   const scanJobs = async (skillsToMatch: UserSkill[] = profile.skills) => {
+    const requestId = ++jobScanRequestId.current;
     const targetRole = profile.careerPreferences.trim() || profile.interests[0] || 'Software Developer';
     if (skillsToMatch.length === 0) {
+      setJobAlerts([]);
+      setJobScanDemoMode(false);
+      setJobScanLoading(false);
       setJobScanMessage('Add skills in Skill Assessment to get personalised job matches.');
+      setJobAlertsRead(true);
       setJobAlertsOpen(true);
       return;
     }
@@ -174,17 +181,19 @@ function CareerPilotWorkspace() {
       const payload = await response.json().catch(() => ({})) as { jobs?: JobAlert[]; demoMode?: boolean; message?: string; error?: string };
       if (!response.ok || payload.error) throw new Error(payload.error || `Job scan failed (HTTP ${response.status}).`);
       const results = Array.isArray(payload.jobs) ? payload.jobs : [];
+      if (requestId !== jobScanRequestId.current) return;
       setJobAlerts(results);
       setJobScanDemoMode(Boolean(payload.demoMode));
       setJobScanMessage(payload.message || (results.length ? `Scan complete: ${results.length} matches found.` : 'No roles reached the 60% match threshold. Try another target role.'));
       setJobAlertsRead(false);
     } catch (error) {
+      if (requestId !== jobScanRequestId.current) return;
       const detail = error instanceof Error && error.name === 'TimeoutError'
         ? 'The scan took too long. Please try again.'
         : error instanceof Error ? error.message : 'Unable to scan jobs right now.';
       setJobScanMessage(`Scan error: ${detail}`);
     } finally {
-      setJobScanLoading(false);
+      if (requestId === jobScanRequestId.current) setJobScanLoading(false);
     }
   };
 
@@ -349,6 +358,8 @@ function CareerPilotWorkspace() {
   };
 
   const handleSaveSkills = async (nextSkills: UserSkill[]) => {
+    // Invalidate any search started with the previous skill set.
+    jobScanRequestId.current += 1;
     // Clear previous matches immediately so alerts never show jobs based on outdated skills.
     setJobAlerts([]);
     setJobScanDemoMode(false);
