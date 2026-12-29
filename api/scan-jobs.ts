@@ -5,19 +5,15 @@ type Job = {
   missingSkills: string[]; reason: string; applyLink: string; source: string;
 };
 
-const samples: Job[] = [
-  { title: 'Junior Software Developer', company: 'Sample Demo Company', matchScore: 82, matchingSkills: ['JavaScript', 'React', 'Git'], missingSkills: ['TypeScript'], reason: 'Your web development skills are relevant to this entry-level role; TypeScript would strengthen your application.', applyLink: 'https://www.google.com/search?q=junior+software+developer+jobs+India', source: 'DEMO SAMPLE — not a verified vacancy' },
-  { title: 'Graduate Data Analyst', company: 'Sample Demo Company', matchScore: 74, matchingSkills: ['SQL', 'Excel', 'Python'], missingSkills: ['Power BI'], reason: 'Your data and spreadsheet skills are a useful foundation for this graduate role.', applyLink: 'https://www.google.com/search?q=graduate+data+analyst+jobs+India', source: 'DEMO SAMPLE — not a verified vacancy' },
-];
-
-const demo = (res: VercelResponse, message: string) => res.status(200).json({ jobs: samples, demoMode: true, message });
+// Never return fabricated vacancies. Missing keys or quota limits must show an empty result.
+const noResults = (res: VercelResponse, message: string) => res.status(200).json({ jobs: [], demoMode: false, message });
 const fail = (res: VercelResponse, status: number, error: string) => res.status(status).json({ error, jobs: [], demoMode: false });
 const cleanJson = (value: string) => value.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed. Use POST.' });
   const geminiKey = process.env.GEMINI_API_KEY;
-  if (!geminiKey) return demo(res, 'Demo mode: GEMINI_API_KEY is missing. Add it in Vercel to enable Gemini-powered live job discovery.');
+  if (!geminiKey) return noResults(res, 'Gemini API key is missing. Add GEMINI_API_KEY in Vercel to enable live job discovery.');
 
   try {
     const body = req.body as { skills?: unknown; targetRole?: unknown; location?: unknown };
@@ -38,7 +34,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       signal: AbortSignal.timeout(55000),
     });
 
-    if (aiResponse.status === 429) return demo(res, 'Gemini search quota or rate limit reached. Showing labelled demo samples; try again after the quota resets.');
+    if (aiResponse.status === 429) return noResults(res, 'Gemini search quota or rate limit reached. No job results are available right now; try again later.');
     if (!aiResponse.ok) {
       const detail = (await aiResponse.text()).slice(0, 700);
       return fail(res, 502, `Gemini job search failed (HTTP ${aiResponse.status}). ${detail}`);
