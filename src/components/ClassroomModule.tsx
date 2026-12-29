@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Code2, FileText, Link2, Loader2, Play, Send, Youtube } from 'lucide-react';
+import { BookOpen, Code2, FileText, Link2, Loader2, Play, Youtube } from 'lucide-react';
 import type { UserProfile } from '../types/career';
 
 type SourceKind = 'youtube' | 'website' | 'pdf' | 'text';
