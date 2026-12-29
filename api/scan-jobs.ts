@@ -237,12 +237,70 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             location,
             experienceLevel,
           });
-          return noResults(
-            res,
-            totalListings
-              ? 'AI providers are currently unavailable. The public job board responded, but it had no listings we could verify for this role, location, and experience level. Please try a broader role or location later.'
-              : 'AI providers are currently unavailable, and the public job board returned no listings. Please try again later.'
-          );
+          // Second keyless source: Remotive publishes real remote vacancies with direct job URLs.
+          // Its candidate location field is checked before showing a listing to an India-based user.
+          try {
+            const remotiveUrl = new URL('https://remotive.com/api/remote-jobs');
+            remotiveUrl.searchParams.set('search', targetRole);
+            const remoteResponse = await fetch(remotiveUrl.toString(), {
+              headers: { Accept: 'application/json' },
+              signal: AbortSignal.timeout(15000),
+            });
+            if (!remoteResponse.ok) throw new Error(`Remotive HTTP ${remoteResponse.status}`);
+            const remoteData = await remoteResponse.json() as {
+              jobs?: Array<{
+                title?: string; company_name?: string; description?: string; url?: string;
+                candidate_required_location?: string; tags?: string[]; job_type?: string;
+              }>;
+            };
+            const remoteJobs = (remoteData.jobs || []).map(item => {
+              const title = String(item.title || '');
+              const company = String(item.company_name || '');
+              const description = String(item.description || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&amp;|&#39;|&quot;/g, ' ').replace(/\\s+/g, ' ').trim();
+              const tags = Array.isArray(item.tags) ? item.tags.join(' ') : '';
+              const searchable = `${title} ${description} ${tags} ${item.job_type || ''}`.toLowerCase();
+              const roleHits = roleTerms.filter(term => searchable.includes(term));
+              const skillHits = skills.filter(skill => searchable.includes(skill.toLowerCase()));
+              const candidateLocation = String(item.candidate_required_location || '').toLowerCase();
+              const locationMatches = normalizedLocation === 'india'
+                ? /india|worldwide|anywhere|asia|all countries/i.test(candidateLocation)
+                : candidateLocation.includes(normalizedLocation) || /worldwide|anywhere|all countries/i.test(candidateLocation);
+              const entryLevel = experienceLevel === 'Any experience level' ||
+                entryLevelPattern.test(`${title} ${description} ${tags} ${item.job_type || ''}`);
+              const score = Math.min(95, 60 + Math.min(roleHits.length, 3) * 8 + Math.min(skillHits.length, 5) * 4);
+              return { item, title, company, roleHits, skillHits, locationMatches, entryLevel, score };
+            }).filter(job =>
+              job.title && job.company && job.roleHits.length > 0 && job.locationMatches &&
+              job.entryLevel && job.score >= 60 && typeof job.item.url === 'string' &&
+              /^https:\\/\\//i.test(job.item.url)
+            ).slice(0, 6);
+            if (remoteJobs.length) {
+              sourceUrls = remoteJobs.map(job => job.item.url as string);
+              rawAnswer = JSON.stringify(remoteJobs.map(job => ({
+                title: job.title,
+                company: job.company,
+                matchScore: job.score,
+                matchingSkills: job.skillHits,
+                missingSkills: [],
+                reason: 'This remote listing names the candidate locations it accepts; confirm the full requirements on the job page.',
+                applyLink: job.item.url,
+                source: 'Remotive public remote job board',
+              })));
+              providerUsed = 'Remotive public job board';
+            } else {
+              console.info('Remotive API responded but no listings passed role, location, and experience checks.', {
+                totalListings: (remoteData.jobs || []).length, targetRole, location, experienceLevel,
+              });
+            }
+          } catch (remoteError) {
+            console.warn('Remotive public job-board fallback failed:', remoteError instanceof Error ? remoteError.message : String(remoteError));
+          }
+          if (!rawAnswer.trim()) {
+            return noResults(
+              res,
+              'AI providers are unavailable, and the public job boards did not return a listing that could be verified for this role, location, and experience level. Try a broader role or choose “Any experience level”.'
+            );
+          }
         }
       } catch (error) {
         console.error('Public job-board fallback failed:', error instanceof Error ? error.message : String(error));
