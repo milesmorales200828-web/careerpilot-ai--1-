@@ -1448,7 +1448,8 @@ Rules:
       (sourceType === 'text' ? 'SOURCE MATERIAL:\n' + source : '') +
       '\nLearner career goal: ' + targetRole + '\nKnown skills: ' + (skills.join(', ') || 'Not provided') +
       '\n\nTeaching requirements:\n' +
-      '1. Determine the exact subject taught in the supplied video before writing. The video subject always takes priority over the learner career goal and known skills. State the detected subject briefly at the start so the learner can verify it. If the video is about accounting, teach accounting; do not switch to software testing, programming, or another career topic.\n' +\n      '2. Teach the subject like a real professor. Do not summarize, narrate, or retell the video. Do not describe what the presenter says or what appears on screen.\n' +
+      '1. Determine the exact subject taught in the supplied video before writing. The video subject always takes priority over the learner career goal and known skills. State the detected subject briefly at the start so the learner can verify it. If the video is about accounting, teach accounting; do not switch to software testing, programming, or another career topic.\n' +
+      '2. Teach the subject like a real professor. Do not summarize, narrate, or retell the video. Do not describe what the presenter says or what appears on screen.\n' +
       '2. Use the resource to identify the important concepts, then explain those concepts independently in your own words. Organise them in the clearest learning order.\n' +
       '3. For every concept, start with a simple explanation, explain why and how it works, give an everyday analogy, and create a fresh practical example.\n' +
       '4. Build understanding step by step. Define unfamiliar terms, connect new ideas to earlier ones, explain common mistakes, and show real-world use.\n' +
@@ -1483,7 +1484,14 @@ Rules:
       failures.push('Gemini: no configured API key.');
     }
 
-    // Fallback chat providers do not receive the actual YouTube video or its transcript.\n    // Never let them guess the topic from the URL or learner profile.\n    if (sourceType === 'youtube') {\n      return res.status(503).json({\n        error: 'I could not reliably access the contents of this YouTube video. Please try again later or paste its transcript so I can teach the correct subject.'\n      });\n    }\n\n    const providers: ClassroomFallbackProvider[] = ['OpenAI', 'Claude', 'Groq', 'OpenRouter'];
+    // Fallback chat providers do not receive the actual YouTube video or its transcript.
+    // Never let them guess the topic from the URL or learner profile.
+    if (sourceType === 'youtube') {
+      return res.status(503).json({
+        error: 'I could not reliably access the contents of this YouTube video. Please try again later or paste its transcript so I can teach the correct subject.'
+      });
+    }
+\n    const providers: ClassroomFallbackProvider[] = ['OpenAI', 'Claude', 'Groq', 'OpenRouter'];
     for (const provider of providers) {
       const keyConfigured = provider === 'OpenAI' ? Boolean(process.env.OPENAI_API_KEY?.trim())
         : provider === 'Claude' ? Boolean(process.env.ANTHROPIC_API_KEY?.trim())
