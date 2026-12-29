@@ -64,7 +64,7 @@ export function Sidebar({
             onClick={() => handleSelect('dashboard')}
             className="flex items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded-lg"
           >
-            <img src="/careerpilot-chatbot-logo.svg" alt="CareerPilot AI logo" className="h-10 w-10 object-contain drop-shadow-[0_0_10px_rgba(99,102,241,0.35)]" />
+            <img src="/careerpilot-compass.svg" alt="CareerPilot AI logo" className="h-10 w-10 object-contain drop-shadow-[0_5px_12px_rgba(15,159,154,0.24)]" />
             <span className="font-display text-base font-semibold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
               CareerPilot <span className="bg-gradient-to-r from-cyan-500 via-blue-500 to-fuchsia-500 bg-clip-text text-transparent">AI</span>
             </span>
@@ -91,12 +91,12 @@ export function Sidebar({
                 key={item.id}
                 type="button"
                 onClick={() => handleSelect(item.id)}
-                className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 whitespace-nowrap ${
                   isActive
-                    ? 'bg-violet-600 text-white'
+                    ? 'bg-gradient-to-r from-teal-600 to-blue-600 text-white shadow-lg shadow-teal-950/15'
                     : isResources
-                      ? 'text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/50'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white'
+                      ? 'text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <span className="flex items-center gap-3 min-w-0">
@@ -138,7 +138,7 @@ export function Sidebar({
           </div>
           <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
             <div
-              className="h-full rounded-full bg-violet-600 transition-all duration-300"
+              className="h-full rounded-full bg-gradient-to-r from-teal-500 to-blue-500 transition-all duration-300"
               style={{ width: `${profileCompletionPercent}%` }}
             />
           </div>
