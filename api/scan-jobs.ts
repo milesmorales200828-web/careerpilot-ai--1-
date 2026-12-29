@@ -13,7 +13,6 @@ const cleanJson = (value: string) => value.replace(/^```(?:json)?\s*/i, '').repl
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed. Use POST.' });
   const geminiKey = process.env.GEMINI_API_KEY;
-  if (!geminiKey) return noResults(res, 'Gemini API key is missing. Add GEMINI_API_KEY in Vercel to enable live job discovery.');
 
   try {
     const body = req.body as { skills?: unknown; targetRole?: unknown; location?: unknown };
