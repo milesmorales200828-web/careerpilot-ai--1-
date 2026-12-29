@@ -78,8 +78,8 @@ async function runJavaScriptInBrowser(code: string, stdin: string) {
       let stdout = '';
       let stderr = '';
       const lines = String(data.stdin || '').split(/\\r?\\n/);
-      const write = (...values) => { stdout += values.map(value => typeof value === 'string' ? value : JSON.stringify(value)).join(' ') + '\\\\n'; };
-      const safeConsole = { log: write, info: write, warn: (...v) => { stderr += v.join(' ') + '\\\\n'; }, error: (...v) => { stderr += v.join(' ') + '\\\\n'; } };
+      const write = (...values) => { stdout += values.map(value => typeof value === 'string' ? value : JSON.stringify(value)).join(' ') + '\\n'; };
+      const safeConsole = { log: write, info: write, warn: (...v) => { stderr += v.join(' ') + '\\n'; }, error: (...v) => { stderr += v.join(' ') + '\\n'; } };
       try {
         const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
         await new AsyncFunction('console', 'prompt', 'input', data.code)(safeConsole, () => lines.shift() ?? '', () => lines.shift() ?? '');
