@@ -5,6 +5,19 @@ import type { UserProfile } from '../types/career';
 type SourceKind = 'youtube' | 'website' | 'pdf' | 'text';
 type Runtime = { language: string; version: string; aliases?: string[] };
 
+
+async function readApiJson(response: Response): Promise<any> {
+  const body = await response.text();
+  try {
+    return body ? JSON.parse(body) : {};
+  } catch {
+    const preview = body.replace(/\\s+/g, ' ').slice(0, 180);
+    throw new Error(
+      `API returned a non-JSON response (HTTP ${response.status}). ${preview || 'The response body was empty.'}`,
+    );
+  }
+}
+
 interface ClassroomModuleProps {
   profile: UserProfile;
 }
@@ -35,7 +48,7 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
     let active = true;
     fetch('/api/classroom/runtimes')
       .then(async (response) => {
-        const data = await response.json();
+        const data = await readApiJson(response);
         if (!response.ok) throw new Error(data.error || 'Could not load coding languages.');
         if (active && Array.isArray(data.runtimes)) {
           setRuntimes(data.runtimes);
