@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Plus, Save, Trash2, UserCheck, X } from 'lucide-react';
+import { Check, ChevronRight, Plus, Save, Trash2, UserCheck, X } from 'lucide-react';
 import { SKILL_CATALOG } from '../data/sampleData';
 import type { SkillCategory, SkillProficiency, UserProfile, UserSkill } from '../types/career';
 
@@ -863,18 +863,18 @@ export function ProfileModule({
         )}
 
         {/* Step Footer */}
-        <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
-          <button
-            type="button"
-            disabled={step === 0}
-            onClick={() => setStep((s) => Math.max(0, s - 1))}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800/60"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            <span>Previous</span>
-          </button>
-
-          {step < STEPS.length - 1 ? (
+        <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-4">
+          {hasUnsavedChanges ? (
+            <button
+              type="button"
+              onClick={() => void handleSave(true)}
+              disabled={saving}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white text-sm font-semibold"
+            >
+              <Save className="w-4 h-4" />
+              <span>{saving ? 'Updating...' : 'Update Profile'}</span>
+            </button>
+          ) : step < STEPS.length - 1 ? (
             <button
               type="button"
               onClick={handleNextStep}
@@ -888,7 +888,7 @@ export function ProfileModule({
               type="button"
               onClick={() => void handleSave(true)}
               disabled={saving}
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-sm font-medium"
+              className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-60 text-white text-sm font-medium"
             >
               <Check className="w-4 h-4" />
               <span>{saving ? 'Saving...' : 'Complete & Save Profile'}</span>
