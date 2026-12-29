@@ -1443,12 +1443,12 @@ Rules:
     const sourceDescription = sourceType === 'text'
       ? 'The learner pasted the following source material. Treat it as the primary source.'
       : 'The learner supplied this public resource URL: ' + source + '. Inspect it only if your provider supports access to this URL. If you cannot inspect it, clearly say so and teach only what can be responsibly inferred; never pretend to have read or watched it.';
-    const prompt = 'Act as the learner’s personal teacher, not a video summarizer. Use the supplied resource only as the curriculum and factual reference. Your job is to teach the underlying subject in your own words so the learner genuinely understands it. Do not narrate what the presenter says, do not list what appears in the video, and do not simply rewrite the transcript or description. Build a clear lesson that explains the ideas, reasoning, and skills behind the material. Be thorough and teach from fundamentals to advanced ideas.\n\n' +
+    const prompt = 'Act as the learner’s personal teacher, not a video summarizer. IMPORTANT: The actual supplied video is the authority for the lesson topic. First identify its real subject, then teach that subject. Never replace the video topic with the learner career goal, known skills, or assumptions. For example, if the video teaches accounting, teach accounting even if the learner's career goal is software testing. Use the learner career goal only to choose relevant examples after identifying the video's subject. Do not narrate what the presenter says, list what appears on screen, or simply rewrite a transcript. Teach the underlying concepts in your own words with clear reasoning and fresh examples.\n\n' +
       'Source type: ' + sourceType + '\n' + sourceDescription + '\n\n' +
       (sourceType === 'text' ? 'SOURCE MATERIAL:\n' + source : '') +
       '\nLearner career goal: ' + targetRole + '\nKnown skills: ' + (skills.join(', ') || 'Not provided') +
       '\n\nTeaching requirements:\n' +
-      '1. Teach the subject like a real professor. Do not summarize, narrate, or retell the video. Do not describe what the presenter says or what appears on screen.\n' +
+      '1. Determine the exact subject taught in the supplied video before writing. The video subject always takes priority over the learner career goal and known skills. State the detected subject briefly at the start so the learner can verify it. If the video is about accounting, teach accounting; do not switch to software testing, programming, or another career topic.\n' +\n      '2. Teach the subject like a real professor. Do not summarize, narrate, or retell the video. Do not describe what the presenter says or what appears on screen.\n' +
       '2. Use the resource to identify the important concepts, then explain those concepts independently in your own words. Organise them in the clearest learning order.\n' +
       '3. For every concept, start with a simple explanation, explain why and how it works, give an everyday analogy, and create a fresh practical example.\n' +
       '4. Build understanding step by step. Define unfamiliar terms, connect new ideas to earlier ones, explain common mistakes, and show real-world use.\n' +
@@ -1483,7 +1483,7 @@ Rules:
       failures.push('Gemini: no configured API key.');
     }
 
-    const providers: ClassroomFallbackProvider[] = ['OpenAI', 'Claude', 'Groq', 'OpenRouter'];
+    // Fallback chat providers do not receive the actual YouTube video or its transcript.\n    // Never let them guess the topic from the URL or learner profile.\n    if (sourceType === 'youtube') {\n      return res.status(503).json({\n        error: 'I could not reliably access the contents of this YouTube video. Please try again later or paste its transcript so I can teach the correct subject.'\n      });\n    }\n\n    const providers: ClassroomFallbackProvider[] = ['OpenAI', 'Claude', 'Groq', 'OpenRouter'];
     for (const provider of providers) {
       const keyConfigured = provider === 'OpenAI' ? Boolean(process.env.OPENAI_API_KEY?.trim())
         : provider === 'Claude' ? Boolean(process.env.ANTHROPIC_API_KEY?.trim())
