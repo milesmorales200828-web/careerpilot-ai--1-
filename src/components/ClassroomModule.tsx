@@ -3,7 +3,7 @@ import { BookOpen, Code2, FileText, Link2, Loader2, Play, Youtube, Volume2, Paus
 import type { UserProfile } from '../types/career';
 
 type SourceKind = 'youtube' | 'website' | 'pdf' | 'text';
-type Runtime = { language: string; version: string; aliases?: string[] };
+type Runtime = { language: string; version: string; aliases?: string[]; supported?: boolean };
 
 
 async function readApiJson(response: Response): Promise<any> {
@@ -131,9 +131,34 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
   const plainLesson = useMemo(() => toPlainLesson(lesson), [lesson]);
 
   useEffect(() => {
+    // Only Python and JavaScript currently have working in-browser execution.
+    // Keep the wider catalogue searchable, but clearly mark languages without a runner.
     const browserRuntimes: Runtime[] = [
-      { language: 'python3', version: '3.12 (Pyodide)', aliases: ['python'] },
-      { language: 'javascript', version: 'Browser JavaScript', aliases: ['js'] },
+      { language: 'python3', version: '3.12 (Pyodide)', aliases: ['python'], supported: true },
+      { language: 'javascript', version: 'Browser JavaScript', aliases: ['js', 'ecmascript'], supported: true },
+      { language: 'typescript', version: 'Runner coming soon', aliases: ['ts'] },
+      { language: 'java', version: 'Runner coming soon', aliases: ['jdk'] },
+      { language: 'c', version: 'Runner coming soon', aliases: ['clang', 'gcc'] },
+      { language: 'c++', version: 'Runner coming soon', aliases: ['cpp', 'cplusplus'] },
+      { language: 'c#', version: 'Runner coming soon', aliases: ['csharp', 'dotnet'] },
+      { language: 'go', version: 'Runner coming soon', aliases: ['golang'] },
+      { language: 'rust', version: 'Runner coming soon', aliases: ['rs'] },
+      { language: 'php', version: 'Runner coming soon' },
+      { language: 'ruby', version: 'Runner coming soon', aliases: ['rb'] },
+      { language: 'kotlin', version: 'Runner coming soon', aliases: ['kt'] },
+      { language: 'swift', version: 'Runner coming soon' },
+      { language: 'r', version: 'Runner coming soon', aliases: ['rlang'] },
+      { language: 'scala', version: 'Runner coming soon' },
+      { language: 'dart', version: 'Runner coming soon' },
+      { language: 'perl', version: 'Runner coming soon', aliases: ['pl'] },
+      { language: 'lua', version: 'Runner coming soon' },
+      { language: 'haskell', version: 'Runner coming soon', aliases: ['hs'] },
+      { language: 'elixir', version: 'Runner coming soon' },
+      { language: 'sql', version: 'Runner coming soon', aliases: ['sqlite', 'mysql', 'postgresql'] },
+      { language: 'bash', version: 'Runner coming soon', aliases: ['shell', 'sh'] },
+      { language: 'html', version: 'Runner coming soon' },
+      { language: 'css', version: 'Runner coming soon' },
+      { language: 'assembly', version: 'Runner coming soon', aliases: ['asm'] },
     ];
     setRuntimes(browserRuntimes);
     setLanguage('python3');
@@ -207,7 +232,11 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
 
   const runCode = async () => {
     if (!language || !selectedRuntime) {
-      setExecution({ output: '', error: 'Choose a language after the compiler finishes loading.', status: 'Not run' });
+      setExecution({ output: '', error: 'Choose a language from the list.', status: 'Not run' });
+      return;
+    }
+    if (!selectedRuntime.supported) {
+      setExecution({ output: '', error: `${selectedRuntime.language} is in the language catalogue, but its browser runner is not connected yet. Python and JavaScript are ready to run.`, status: 'Runner unavailable' });
       return;
     }
     if (!code.trim()) {
@@ -291,7 +320,7 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
               type="search"
               value={languageSearch}
               onChange={(event) => setLanguageSearch(event.target.value)}
-              placeholder="Type Python, JavaScript..."
+              placeholder="Search 25+ languages..."
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-violet-500 dark:border-slate-700 dark:bg-slate-950"
               disabled={!runtimes.length}
             />
@@ -304,10 +333,10 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
               disabled={!filteredRuntimes.length}
             >
               {filteredRuntimes.length
-                ? filteredRuntimes.map((runtime) => <option key={runtime.language} value={runtime.language}>{runtime.language} ({runtime.version})</option>)
+                ? filteredRuntimes.map((runtime) => <option key={runtime.language} value={runtime.language} disabled={!runtime.supported}>{runtime.language} — {runtime.supported ? runtime.version : 'coming soon'}</option>)
                 : <option value="">No matching language</option>}
             </select>
-            <p className="text-[11px] text-slate-500">{filteredRuntimes.length} language{filteredRuntimes.length === 1 ? '' : 's'} found</p>
+            <p className="text-[11px] text-slate-500">{filteredRuntimes.length} of {runtimes.length} languages found · Python and JavaScript can run now</p>
           </div>
         </div>
         <div className="grid gap-0 lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,0.8fr)]">
@@ -328,7 +357,7 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
               <div className="flex items-center justify-between"><span className="text-xs text-slate-500">Execution status</span><span className={`rounded-full px-2 py-1 text-xs font-semibold ${execution.status === 'Completed' || execution.status === 'Test passed' ? 'bg-emerald-500/10 text-emerald-500' : execution.status === 'Test failed' ? 'bg-rose-500/10 text-rose-500' : 'bg-amber-500/10 text-amber-500'}`}>{execution.status}</span></div>
               {execution.output && <div><p className="mb-1 text-xs font-semibold text-slate-500">Output</p><pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-950 p-3 font-mono text-xs text-emerald-200">{execution.output}</pre></div>}
               {execution.error && <div><p className="mb-1 text-xs font-semibold text-rose-500">Errors / feedback</p><pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-rose-950/30 p-3 font-mono text-xs text-rose-300">{execution.error}</pre></div>}
-            </div> : <p className="mt-4 text-xs leading-5 text-slate-500">Python and JavaScript run in a temporary browser worker. Never paste passwords, API keys, or private data into code examples.</p>}
+            </div> : <p className="mt-4 text-xs leading-5 text-slate-500">25+ languages are searchable. Python and JavaScript currently run in a temporary browser worker; other languages are listed as coming soon until their runners are connected. Never paste passwords, API keys, or private data into code examples.</p>}
           </div>
         </div>
       </section>
