@@ -14,6 +14,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed. Use POST.' });
   const geminiKey = process.env.GEMINI_API_KEY;
   const groqKey = process.env.GROQ_API_KEY;
+  const openaiKey = process.env.OPENAI_API_KEY;
 
   try {
     const body = req.body as { skills?: unknown; targetRole?: unknown; location?: unknown };
@@ -94,7 +95,49 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       console.warn('Groq job search skipped: GROQ_API_KEY is not configured.');
     }
 
-    // OpenRouter's online route is the final fallback after Gemini and Groq.
+    // OpenAI web search is the next fallback. It uses the Responses API so job URLs can be grounded in citations.
+    if (!rawAnswer.trim() && openaiKey) {
+      try {
+        const openaiResponse = await fetch('https://api.openai.com/v1/responses', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openaiKey}` },
+          body: JSON.stringify({
+            model: process.env.OPENAI_SCAN_MODEL || 'gpt-4.1-mini',
+            tools: [{ type: 'web_search' }],
+            input: prompt.replace('Use Google Search', 'Search the web'),
+            temperature: 0.1,
+            max_output_tokens: 3500,
+          }),
+          signal: AbortSignal.timeout(45000),
+        });
+        if (!openaiResponse.ok) throw new Error(`OpenAI HTTP ${openaiResponse.status}: ${(await openaiResponse.text()).slice(0, 250)}`);
+        const openaiData = await openaiResponse.json() as {
+          output?: Array<{ type?: string; content?: Array<{ type?: string; text?: string; annotations?: Array<{ type?: string; url?: string; url_citation?: { url?: string } }> }> }>;
+        };
+        const textParts: string[] = [];
+        const citedUrls: string[] = [];
+        for (const item of openaiData.output || []) {
+          for (const part of item.content || []) {
+            if (part.type === 'output_text' && part.text) textParts.push(part.text);
+            for (const annotation of part.annotations || []) {
+              const url = annotation.url || annotation.url_citation?.url;
+              if (url) citedUrls.push(url);
+            }
+          }
+        }
+        rawAnswer = textParts.join('\\n');
+        sourceUrls = citedUrls;
+        if (!rawAnswer.trim()) throw new Error('OpenAI returned an empty response.');
+        providerUsed = 'OpenAI';
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        console.warn('OpenAI job search failed; trying OpenRouter:', detail);
+      }
+    } else if (!rawAnswer.trim()) {
+      console.warn('OpenAI job search skipped: OPENAI_API_KEY is not configured.');
+    }
+
+    // OpenRouter's online route is the final fallback after Gemini, Groq, and OpenAI.
     if (!rawAnswer.trim() && process.env.OPENROUTER_API_KEY) {
       try {
         const fallbackResponse = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -133,13 +176,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
         console.error('OpenRouter fallback failed:', detail);
-        console.error('All job-scan AI providers failed:', { gemini: geminiFailure, groqConfigured: Boolean(groqKey), openRouter: detail });
+        console.error('All job-scan AI providers failed:', { gemini: geminiFailure, groqConfigured: Boolean(groqKey), openaiConfigured: Boolean(openaiKey), openRouter: detail });
         return fail(res, 503, 'AI job scanning is temporarily unavailable. Please try again in a moment.');
       }
     }
 
     if (!rawAnswer.trim()) {
-      console.error('Job scan unavailable: all configured providers failed or no fallback keys are configured.', { gemini: geminiFailure, groqConfigured: Boolean(groqKey), openRouterConfigured: Boolean(process.env.OPENROUTER_API_KEY) });
+      console.error('Job scan unavailable: all configured providers failed or no fallback keys are configured.', { gemini: geminiFailure, groqConfigured: Boolean(groqKey), openaiConfigured: Boolean(openaiKey), openRouterConfigured: Boolean(process.env.OPENROUTER_API_KEY) });
       return fail(res, 503, 'AI job scanning is temporarily unavailable. Please try again in a moment.');
     }
 
