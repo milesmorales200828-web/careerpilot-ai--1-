@@ -293,7 +293,7 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
         <div className="grid gap-0 lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,0.8fr)]">
           <div className="min-w-0 border-b border-slate-200 dark:border-slate-800 lg:border-b-0 lg:border-r">
             <div className="flex items-center justify-between bg-slate-50 px-4 py-2 text-xs text-slate-500 dark:bg-slate-950"><span>solution.{language || 'code'}</span><span>Editable code editor</span></div>
-            <textarea spellCheck={false} value={code} onChange={(event) => setCode(event.target.value)} placeholder={`// Write your ${language || 'program'} solution here...\n// Example: print("Hello, world!")`} className="min-h-[320px] w-full resize-y bg-slate-950 p-4 font-mono text-sm leading-6 text-emerald-100 outline-none placeholder:text-slate-600" />
+            <textarea spellCheck={false} value={code} onChange={(event) => setCode(event.target.value)} placeholder={language === 'javascript' ? '// Write JavaScript here...\nconsole.log("Hello, world!");' : '# Write Python here...\nprint("Hello, world!")'} className="min-h-[320px] w-full resize-y bg-slate-950 p-4 font-mono text-sm leading-6 text-emerald-100 outline-none placeholder:text-slate-600" />
             <div className="border-t border-slate-800 bg-slate-950 p-4">
               <label htmlFor="classroom-stdin" className="mb-2 block text-xs text-slate-400">Custom input (stdin), if required</label>
               <textarea id="classroom-stdin" value={stdin} onChange={(event) => setStdin(event.target.value)} rows={2} placeholder="Enter test input here..." className="w-full rounded-lg border border-slate-700 bg-slate-900 p-3 font-mono text-xs text-slate-100 outline-none focus:border-violet-500" />
@@ -308,7 +308,7 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
               <div className="flex items-center justify-between"><span className="text-xs text-slate-500">Execution status</span><span className={`rounded-full px-2 py-1 text-xs font-semibold ${execution.status === 'Completed' || execution.status === 'Test passed' ? 'bg-emerald-500/10 text-emerald-500' : execution.status === 'Test failed' ? 'bg-rose-500/10 text-rose-500' : 'bg-amber-500/10 text-amber-500'}`}>{execution.status}</span></div>
               {execution.output && <div><p className="mb-1 text-xs font-semibold text-slate-500">Output</p><pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-950 p-3 font-mono text-xs text-emerald-200">{execution.output}</pre></div>}
               {execution.error && <div><p className="mb-1 text-xs font-semibold text-rose-500">Errors / feedback</p><pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-rose-950/30 p-3 font-mono text-xs text-rose-300">{execution.error}</pre></div>}
-            </div> : <p className="mt-4 text-xs leading-5 text-slate-500">Your code runs in an external isolated execution service. Never paste passwords, API keys, or private data into code examples.</p>}
+            </div> : <p className="mt-4 text-xs leading-5 text-slate-500">Python and JavaScript run in a temporary browser worker. Never paste passwords, API keys, or private data into code examples.</p>}
           </div>
         </div>
       </section>
