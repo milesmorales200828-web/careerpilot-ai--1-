@@ -158,20 +158,31 @@ function CareerPilotWorkspace() {
       return;
     }
     setJobScanLoading(true);
-    setJobScanMessage('');
+    setJobScanDemoMode(false);
+    setJobScanMessage('Connecting to JSearch and Gemini...');
     try {
       const response = await fetch('/api/scan-jobs', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ skills: profile.skills.map((skill) => skill.name), targetRole, location: profile.city || profile.country || 'India' }),
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          skills: profile.skills.map((skill) => skill.name),
+          targetRole,
+          location: profile.city || profile.state || profile.country || 'India',
+        }),
+        signal: AbortSignal.timeout(40000),
       });
-      const payload = await response.json() as { jobs?: JobAlert[]; demoMode?: boolean; message?: string; error?: string };
-      if (!response.ok) throw new Error(payload.error || 'Job scan failed. Please try again.');
-      setJobAlerts(Array.isArray(payload.jobs) ? payload.jobs : []);
+      const payload = await response.json().catch(() => ({})) as { jobs?: JobAlert[]; demoMode?: boolean; message?: string; error?: string };
+      if (!response.ok || payload.error) throw new Error(payload.error || `Job scan failed (HTTP ${response.status}).`);
+      const results = Array.isArray(payload.jobs) ? payload.jobs : [];
+      setJobAlerts(results);
       setJobScanDemoMode(Boolean(payload.demoMode));
-      setJobScanMessage(payload.message || (payload.jobs?.length ? 'Scan complete. These roles match at least 60% of your listed skills.' : 'No roles reached the 60% match threshold.'));
+      setJobScanMessage(payload.message || (results.length ? `Scan complete: ${results.length} matches found.` : 'No roles reached the 60% match threshold. Try another target role.'));
       setJobAlertsRead(false);
     } catch (error) {
-      setJobScanMessage(error instanceof Error ? error.message : 'Unable to scan jobs right now.');
+      const detail = error instanceof Error && error.name === 'TimeoutError'
+        ? 'The scan took too long. Please try again.'
+        : error instanceof Error ? error.message : 'Unable to scan jobs right now.';
+      setJobScanMessage(`Scan error: ${detail}`);
     } finally {
       setJobScanLoading(false);
     }
