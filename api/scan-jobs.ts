@@ -209,7 +209,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           const locationMatches = normalizedLocation === 'india'
             ? /india|remote|anywhere/i.test(locationText) || item.remote === true
             : locationText.includes(normalizedLocation) || (item.remote === true && /remote|anywhere/i.test(locationText));
-          const entryLevel = entryLevelPattern.test(`${title} ${description} ${tags} ${jobTypes}`);
+          const entryLevel = experienceLevel === 'Any experience level' || entryLevelPattern.test(`${title} ${description} ${tags} ${jobTypes}`);
           const score = Math.min(95, 60 + roleHits.length * 8 + skillHits.length * 4);
           return { item, title, company, searchable, roleHits, skillHits, locationMatches, entryLevel, score };
         }).filter(job =>
