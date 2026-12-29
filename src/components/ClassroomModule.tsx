@@ -11,7 +11,7 @@ async function readApiJson(response: Response): Promise<any> {
   try {
     return body ? JSON.parse(body) : {};
   } catch {
-    const preview = body.replace(/\\s+/g, ' ').slice(0, 180);
+    const preview = body.replace(/\s+/g, ' ').slice(0, 180);
     throw new Error(
       `API returned a non-JSON response (HTTP ${response.status}). ${preview || 'The response body was empty.'}`,
     );
