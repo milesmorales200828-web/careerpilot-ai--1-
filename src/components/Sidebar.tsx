@@ -2,6 +2,7 @@ import {
   BarChart3,
   BookOpen,
   Briefcase,
+  GraduationCap,
   LayoutDashboard,
   Sparkles,
   Wrench,
@@ -25,6 +26,7 @@ const NAV_ITEMS: { id: AppSection; label: string; icon: typeof LayoutDashboard }
   { id: 'eligibility', label: 'AI Eligibility', icon: Sparkles },
   { id: 'gap', label: 'Skill Gap Analysis', icon: BarChart3 },
   { id: 'resources', label: 'RESOURCES', icon: BookOpen },
+  { id: 'classroom', label: 'AI Classroom', icon: GraduationCap },
 ];
 
 export function Sidebar({
