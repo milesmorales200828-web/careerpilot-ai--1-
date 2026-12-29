@@ -2,7 +2,6 @@ import {
   BarChart3,
   BookOpen,
   Briefcase,
-  Compass,
   LayoutDashboard,
   Sparkles,
   UserCheck,
@@ -65,12 +64,9 @@ export function Sidebar({
             onClick={() => handleSelect('dashboard')}
             className="flex items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded-lg"
           >
-            <span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 via-blue-500 to-indigo-700 text-white shadow-lg shadow-blue-500/25 ring-1 ring-white/20">
-              <Compass className="h-5 w-5" strokeWidth={2.2} />
-              <span className="absolute inset-0 rounded-xl bg-white/10" aria-hidden="true" />
-            </span>
+            <img src="/careerpilot-chatbot-logo.svg" alt="CareerPilot AI logo" className="h-10 w-10 object-contain drop-shadow-[0_0_10px_rgba(99,102,241,0.35)]" />
             <span className="font-display text-base font-semibold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
-              CareerPilot
+              CareerPilot <span className="bg-gradient-to-r from-cyan-500 via-blue-500 to-fuchsia-500 bg-clip-text text-transparent">AI</span>
             </span>
           </button>
 
