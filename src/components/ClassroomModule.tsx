@@ -104,7 +104,7 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Code execution failed.');
       const compileOutput = data.compile?.output || '';
-      const runOutput = data.run?.output || '';
+      const runOutput = data.run?.stdout ?? data.run?.output ?? '';
       const errorOutput = [data.compile?.stderr, data.run?.stderr, data.compile?.code !== 0 ? data.compile?.output : '', data.run?.code !== 0 ? data.run?.output : ''].filter(Boolean).join('\n');
       const actualOutput = runOutput.trim();
       const hasExpectedOutput = expectedOutput.trim().length > 0;
