@@ -96,18 +96,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
         console.error('OpenRouter fallback failed:', detail);
-        return fail(res, 502, `Gemini failed (${geminiFailure}). OpenRouter fallback failed (${detail}). Check OPENROUTER_API_KEY and its quota in Vercel.`);
+        console.error('All job-scan AI providers failed:', { gemini: geminiFailure, openRouter: detail });
+        return fail(res, 503, 'AI job scanning is temporarily unavailable. Please try again in a moment.');
       }
     }
 
     if (!rawAnswer.trim()) {
-      return fail(res, 503, `Gemini is unavailable (${geminiFailure}) and OPENROUTER_API_KEY is not configured for fallback.`);
+      console.error('Job scan unavailable: Gemini failed and no OpenRouter fallback is configured.', geminiFailure);
+      return fail(res, 503, 'AI job scanning is temporarily unavailable. Please try again in a moment.');
     }
 
     let parsed: unknown;
     try { parsed = JSON.parse(cleanJson(rawAnswer)); }
-    catch { return fail(res, 502, `${providerUsed} returned an unreadable job list. Please scan again.`); }
-    if (!Array.isArray(parsed)) return fail(res, 502, `${providerUsed} returned an invalid job list.`);
+    catch {
+      console.error(`${providerUsed} returned an unreadable job list.`);
+      return fail(res, 502, 'We could not process the job scan. Please try again.');
+    }
+    if (!Array.isArray(parsed)) {
+      console.error(`${providerUsed} returned an invalid job list.`);
+      return fail(res, 502, 'We could not process the job scan. Please try again.');
+    }
 
     const groundedUrls = new Set(sourceUrls.filter(url => /^https:\/\//i.test(url)));
     const jobs = (parsed as unknown[]).filter((item): item is RawJob => Boolean(item) && typeof item === 'object')
@@ -135,6 +143,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   } catch (error) {
     console.error('Gemini job discovery failed:', error);
     if (error instanceof Error && error.name === 'TimeoutError') return fail(res, 504, 'Gemini web search timed out. Please try again.');
-    return fail(res, 502, error instanceof Error ? error.message : 'Unexpected Gemini job search error.');
+    console.error('Unexpected job-scan failure:', error);
+    return fail(res, 503, 'AI job scanning is temporarily unavailable. Please try again in a moment.');
   }
 }
