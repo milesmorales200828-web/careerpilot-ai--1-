@@ -150,22 +150,22 @@ function CareerPilotWorkspace() {
   const [jobAlertsRead, setJobAlertsRead] = useState(false);
   const autoJobScanStarted = useRef(false);
 
-  const scanJobs = async () => {
+  const scanJobs = async (skillsToMatch: UserSkill[] = profile.skills) => {
     const targetRole = profile.careerPreferences.trim() || profile.interests[0] || 'Software Developer';
-    if (profile.skills.length === 0) {
+    if (skillsToMatch.length === 0) {
       setJobScanMessage('Add skills in Skill Assessment to get personalised job matches.');
       setJobAlertsOpen(true);
       return;
     }
     setJobScanLoading(true);
     setJobScanDemoMode(false);
-    setJobScanMessage('Connecting to JSearch and Gemini...');
+    setJobScanMessage('Connecting to Gemini and refreshing matches for your latest skills...');
     try {
       const response = await fetch('/api/scan-jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          skills: profile.skills.map((skill) => skill.name),
+          skills: skillsToMatch.map((skill) => skill.name),
           targetRole,
           location: profile.city || profile.state || profile.country || 'India',
         }),
@@ -367,6 +367,10 @@ function CareerPilotWorkspace() {
         setAuthBannerError(formatFriendlyError(err, 'Unable to save skill changes to cloud.'));
       }
     }
+
+    // Refresh job alerts with the exact skills just saved (React state may not have updated yet).
+    setJobAlertsOpen(true);
+    await scanJobs(nextSkills);
   };
 
   const handleQuickAddSkill = async (skillName: string, proficiency: SkillProficiency) => {
