@@ -1418,13 +1418,13 @@ Rules:
       const runtime = runtimeList.find((item) => item.language === language && item.version === version);
       if (!runtime) return res.status(400).json({ error: 'That language runtime is not currently supported. Refresh the language list and try again.' });
 
-      const executionResponse = await fetch('https://emkc.org/api/v2/piston/execute', {
+      const extensionByLanguage: Record<string, string> = { python: 'py', python3: 'py', javascript: 'js', nodejs: 'js', typescript: 'ts', tsx: 'tsx', c: 'c', 'c++': 'cpp', cpp: 'cpp', java: 'java', csharp: 'cs', 'c#': 'cs', go: 'go', rust: 'rs', ruby: 'rb', php: 'php', swift: 'swift', kotlin: 'kt', dart: 'dart', scala: 'scala', perl: 'pl', lua: 'lua', bash: 'sh', shell: 'sh', r: 'r', haskell: 'hs', elixir: 'ex', erlang: 'erl', clojure: 'clj', ocaml: 'ml', fsharp: 'fs', 'f#': 'fs', pascal: 'pas', fortran: 'f90', cobol: 'cob', assembly: 'asm', nasm: 'asm', sql: 'sql' };\n      const extension = extensionByLanguage[language.toLowerCase()] || 'txt';\n      const fileName = language.toLowerCase() === 'java' ? 'Main.java' : 'main.' + extension;\n\n      const executionResponse = await fetch('https://emkc.org/api/v2/piston/execute', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           language,
           version,
-          files: [{ name: language === 'python' || language === 'python3' ? 'main.py' : 'main.txt', content: code }],
+          files: [{ name: fileName, content: code }],
           stdin,
           args: [],
           compile_timeout: 10000,
