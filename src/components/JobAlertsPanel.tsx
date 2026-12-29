@@ -28,7 +28,7 @@ export function JobAlertsPanel({ open, onClose, jobs, loading, demoMode, message
   return (
     <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label="AI Job Alerts">
       <button type="button" aria-label="Close job alerts" onClick={onClose} className="absolute inset-0 bg-slate-950/65 backdrop-blur-sm" />
-      <aside className="absolute right-0 top-0 flex h-full w-full max-w-2xl flex-col border-l border-slate-200 bg-slate-50 shadow-2xl dark:border-slate-800 dark:bg-[#080D1D]">
+      <aside className="absolute right-0 top-0 flex h-full w-full max-w-6xl flex-col border-l border-slate-200 bg-slate-50 shadow-2xl dark:border-slate-800 dark:bg-[#080D1D]">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 sm:px-6 dark:border-slate-800">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-blue-600 text-white shadow-lg shadow-violet-600/20"><Bell className="h-5 w-5" /></span>
@@ -37,7 +37,8 @@ export function JobAlertsPanel({ open, onClose, jobs, loading, demoMode, message
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-xl p-2 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"><X className="h-5 w-5" /></button>
         </div>
 
-        <div className="border-b border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-[#0B1225]">
+        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <div className="max-h-[56vh] w-full shrink-0 overflow-y-auto border-b border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-[#0B1225] lg:max-h-none lg:w-[410px] lg:border-b-0 lg:border-r lg:dark:border-slate-800">
           <div className="mb-4 flex items-center gap-2 text-xs font-medium text-violet-700 dark:text-violet-300"><Sparkles className="h-4 w-4" /> AI-powered web discovery and skill matching</div>
           <div className="mb-4 grid gap-3 sm:grid-cols-2">
             <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Target job role
@@ -65,6 +66,8 @@ export function JobAlertsPanel({ open, onClose, jobs, loading, demoMode, message
           <div className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400"><span>{jobs.length} matched {jobs.length === 1 ? 'role' : 'roles'}</span><span>Minimum match: 60%</span></div>
         </div>
 
+        </div>
+        <section className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="flex items-center justify-between gap-3 px-5 pt-4 sm:px-6">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300"><Filter className="h-3.5 w-3.5" /> Filter matches</div>
           <div className="flex rounded-lg bg-slate-200/80 p-1 dark:bg-slate-800">
@@ -96,6 +99,8 @@ export function JobAlertsPanel({ open, onClose, jobs, loading, demoMode, message
               </article>
             );
           })}
+        </div>
+        </section>
         </div>
       </aside>
     </div>
