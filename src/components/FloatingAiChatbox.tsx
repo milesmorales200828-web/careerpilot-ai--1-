@@ -11,6 +11,7 @@ import {
 import { postJson } from '../lib/api';
 import type { ChatMessage, JobRoleGuidance, UserProfile } from '../types/career';
 import { FormattedChatContent } from './FormattedChatContent';
+import chatbotLogo from '../assets/careerpilot-chatbot-logo.svg';
 
 interface FloatingAiChatboxProps {
   profile: UserProfile;
@@ -123,7 +124,7 @@ export function FloatingAiChatbox({
           aria-label="Open AI Career Chatbox"
           title="Chat with CareerPilot AI"
         >
-          <img src="/src/assets/careerpilot-chatbot-logo.svg" alt="" className="h-14 w-14 object-contain transition-transform duration-300 group-hover:-translate-y-0.5" />
+          <img src={chatbotLogo} alt="" className="h-14 w-14 object-contain transition-transform duration-300 group-hover:-translate-y-0.5" />
 
           {/* Online status indicator */}
           <span className="absolute w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white dark:border-slate-900 bottom-0.5 right-0.5" />
@@ -142,7 +143,7 @@ export function FloatingAiChatbox({
       <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#0A0F22] flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <img
-            src="/src/assets/careerpilot-chatbot-logo.svg"
+            src={chatbotLogo}
             alt="CareerPilot AI chatbot"
             className="w-8 h-8 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
           />
