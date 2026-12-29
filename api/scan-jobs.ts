@@ -57,7 +57,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       source: String(job.job_publisher || 'JSearch'),
     })).filter((job) => /^https:\/\//i.test(job.applyLink));
 
-    if (!jobs.length) return fail(res, 200, 'JSearch responded successfully but returned no listings with a valid application link for this search. Try a broader target role or another location.');
+    if (!jobs.length) return res.status(200).json({ jobs: [], demoMode: false, message: 'JSearch returned no listings with a valid application link. Try a broader target role or another location.' });
 
     const prompt = `Act as a precise fresher-job matching analyst. Match the student's actual skills against the requirements in each supplied job description. Do not assume a skill just because it is common in the industry. Score with this rubric: 90-100 = most essential requirements clearly covered; 75-89 = strong fit with a few gaps; 60-74 = reasonable entry-level fit with meaningful gaps; below 60 = exclude. Count only explicit skill overlap or clear equivalent technologies. matchingSkills must be selected from the student's supplied skills (preserve their names); missingSkills must be important requirements mentioned in the job description but absent from the student's skills. Do not penalize a fresher for years of experience alone. Return ONLY a JSON array, no markdown, with objects containing exactly: title, company, matchScore (integer 0-100), matchingSkills (string array), missingSkills (string array), reason (one specific concise sentence explaining the score), applyLink, source. Include only matchScore >= 60. Never invent jobs, skills, companies, or links; copy title, company, applyLink and source exactly from the matching listing. Student target role: ${targetRole}. Student location: ${location}. Student skills: ${JSON.stringify(skills)}. Listings: ${JSON.stringify(jobs)}`;
     const aiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`, {
@@ -84,21 +84,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const allowedLinks = new Set(jobs.map((job) => job.applyLink));
     const allowedTitles = new Set(jobs.map((job) => job.title));
     const allowedCompanies = new Set(jobs.map((job) => job.company));
-    const normalized = parsed.filter((job): job is MatchedJob =>
-      Boolean(job) && typeof job === 'object' &&
-      typeof job.title === 'string' && allowedTitles.has(job.title) &&
-      typeof job.company === 'string' && allowedCompanies.has(job.company) &&
-      Number.isFinite(job.matchScore) && job.matchScore >= 60 && job.matchScore <= 100 &&
-      Array.isArray(job.matchingSkills) && Array.isArray(job.missingSkills) &&
-      typeof job.reason === 'string' && typeof job.applyLink === 'string' && allowedLinks.has(job.applyLink),
-    ).slice(0, 6).map((job) => ({
-      ...job,
-      matchScore: Math.round(job.matchScore),
-      matchingSkills: job.matchingSkills.filter((skill): skill is string => typeof skill === 'string' && skills.some((s) => s.toLowerCase() === skill.toLowerCase())),
-      missingSkills: job.missingSkills.filter((skill): skill is string => typeof skill === 'string').slice(0, 8),
-      reason: job.reason.slice(0, 220),
-      source: jobs.find((item) => item.applyLink === job.applyLink)?.source || 'JSearch',
-    }));
+    const normalized = parsed
+      .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+      .filter((job) =>
+        typeof job.title === 'string' && allowedTitles.has(job.title) &&
+        typeof job.company === 'string' && allowedCompanies.has(job.company) &&
+        typeof job.matchScore === 'number' && Number.isFinite(job.matchScore) && job.matchScore >= 60 && job.matchScore <= 100 &&
+        Array.isArray(job.matchingSkills) && Array.isArray(job.missingSkills) &&
+        typeof job.reason === 'string' && typeof job.applyLink === 'string' && allowedLinks.has(job.applyLink),
+      )
+      .slice(0, 6)
+      .map((job) => ({
+        title: String(job.title),
+        company: String(job.company),
+        matchScore: Math.round(Number(job.matchScore)),
+        matchingSkills: (job.matchingSkills as unknown[]).filter((skill): skill is string => typeof skill === 'string' && skills.some((s) => s.toLowerCase() === skill.toLowerCase())),
+        missingSkills: (job.missingSkills as unknown[]).filter((skill): skill is string => typeof skill === 'string').slice(0, 8),
+        reason: String(job.reason).slice(0, 220),
+        applyLink: String(job.applyLink),
+        source: jobs.find((item) => item.applyLink === job.applyLink)?.source || 'JSearch',
+      }));
 
     return res.status(200).json({
       jobs: normalized,
