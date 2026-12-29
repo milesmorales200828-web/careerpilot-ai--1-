@@ -13,6 +13,7 @@ const cleanJson = (value: string) => value.replace(/^```(?:json)?\s*/i, '').repl
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed. Use POST.' });
   const geminiKey = process.env.GEMINI_API_KEY;
+  const groqKey = process.env.GROQ_API_KEY;
 
   try {
     const body = req.body as { skills?: unknown; targetRole?: unknown; location?: unknown };
@@ -56,7 +57,44 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       geminiFailure = 'GEMINI_API_KEY is not configured.';
     }
 
-    // OpenRouter's online route is used only when Gemini fails.
+    // Groq Compound provides web search and is the second provider after Gemini.
+    if (!rawAnswer.trim() && groqKey) {
+      try {
+        const groqResponse = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${groqKey}`,
+          },
+          body: JSON.stringify({
+            model: process.env.GROQ_MODEL || 'groq/compound',
+            messages: [
+              { role: 'system', content: 'You are a careful job research assistant. Use your web search capability to verify real, current job listings. Return valid JSON only and never invent vacancies or URLs.' },
+              { role: 'user', content: prompt.replace('Use Google Search', 'Use web search') },
+            ],
+            temperature: 0.1,
+            max_tokens: 3500,
+          }),
+          signal: AbortSignal.timeout(45000),
+        });
+        if (!groqResponse.ok) throw new Error(`Groq HTTP ${groqResponse.status}: ${(await groqResponse.text()).slice(0, 250)}`);
+        const groqData = await groqResponse.json() as {
+          choices?: Array<{ message?: { content?: string } }>;
+          citations?: Array<string | { url?: string }>;
+        };
+        rawAnswer = groqData.choices?.[0]?.message?.content || '';
+        sourceUrls = (groqData.citations || []).map(item => typeof item === 'string' ? item : item.url || '').filter(Boolean);
+        if (!rawAnswer.trim()) throw new Error('Groq returned an empty response.');
+        providerUsed = 'Groq';
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        console.warn('Groq job search failed; trying OpenRouter:', detail);
+      }
+    } else if (!rawAnswer.trim()) {
+      console.warn('Groq job search skipped: GROQ_API_KEY is not configured.');
+    }
+
+    // OpenRouter's online route is the final fallback after Gemini and Groq.
     if (!rawAnswer.trim() && process.env.OPENROUTER_API_KEY) {
       try {
         const fallbackResponse = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -95,13 +133,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
         console.error('OpenRouter fallback failed:', detail);
-        console.error('All job-scan AI providers failed:', { gemini: geminiFailure, openRouter: detail });
+        console.error('All job-scan AI providers failed:', { gemini: geminiFailure, groqConfigured: Boolean(groqKey), openRouter: detail });
         return fail(res, 503, 'AI job scanning is temporarily unavailable. Please try again in a moment.');
       }
     }
 
     if (!rawAnswer.trim()) {
-      console.error('Job scan unavailable: Gemini failed and no OpenRouter fallback is configured.', geminiFailure);
+      console.error('Job scan unavailable: all configured providers failed or no fallback keys are configured.', { gemini: geminiFailure, groqConfigured: Boolean(groqKey), openRouterConfigured: Boolean(process.env.OPENROUTER_API_KEY) });
       return fail(res, 503, 'AI job scanning is temporarily unavailable. Please try again in a moment.');
     }
 
