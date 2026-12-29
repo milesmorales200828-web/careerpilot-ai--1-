@@ -229,7 +229,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           })));
           providerUsed = 'Arbeitnow public job board';
         } else {
-          console.info('Arbeitnow fallback returned no listings matching the role, location, and entry-level filters.');
+          const totalListings = (boardData.data || []).length;
+          console.info('Arbeitnow API responded successfully but no listings passed verification filters.', {
+            totalListings,
+            targetRole,
+            location,
+            requiredEntryLevelEvidence: true,
+          });
+          return noResults(
+            res,
+            totalListings
+              ? 'AI providers are currently unavailable. The public job board responded, but it had no listings we could verify for this role, location, and entry-level eligibility. Please try a broader role or location later.'
+              : 'AI providers are currently unavailable, and the public job board returned no listings. Please try again later.'
+          );
         }
       } catch (error) {
         console.error('Public job-board fallback failed:', error instanceof Error ? error.message : String(error));
