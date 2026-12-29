@@ -1636,73 +1636,18 @@ Rules:
     });
   });
 
-  app.get('/api/classroom/runtimes', async (_req, res) => {
-    const pistonBaseUrl = (process.env.PISTON_API_URL || '').trim().replace(/\/+$/, '');
-    if (!pistonBaseUrl) return res.status(503).json({ error: 'The code runner is not configured. Set PISTON_API_URL to your self-hosted Piston instance.' });
-    try {
-      const response = await fetch(`${pistonBaseUrl}/api/v2/runtimes`, { signal: AbortSignal.timeout(10000) });
-      if (!response.ok) return res.status(502).json({ error: 'The coding language service is temporarily unavailable.' });
-      const runtimes = await response.json() as Array<{ language?: string; version?: string; aliases?: string[] }>;
-      const safeRuntimes = runtimes
-        .filter((item) => typeof item.language === 'string' && typeof item.version === 'string')
-        .map((item) => ({ language: item.language!, version: item.version!, aliases: Array.isArray(item.aliases) ? item.aliases : [] }));
-      return res.json({ runtimes: safeRuntimes });
-    } catch (err) {
-      console.error('AI Classroom runtime lookup failed:', getErrorMessage(err));
-      return res.status(502).json({ error: 'Unable to load supported coding languages right now.' });
-    }
+  // Classroom code runs in browser sandboxes; no public Piston service is required.
+  app.get('/api/classroom/runtimes', (_req, res) => {
+    return res.json({
+      runtimes: [
+        { language: 'python3', version: '3.12 (Pyodide)', aliases: ['python'] },
+        { language: 'javascript', version: 'Browser JavaScript', aliases: ['js'] },
+      ],
+    });
   });
 
-  app.post('/api/classroom/execute', async (req, res) => {
-    const pistonBaseUrl = (process.env.PISTON_API_URL || '').trim().replace(/\/+$/, '');
-    if (!pistonBaseUrl) return res.status(503).json({ error: 'The code runner is not configured. Set PISTON_API_URL to your self-hosted Piston instance.' });
-    const language = sanitizeText(req.body?.language, 40);
-    const version = sanitizeText(req.body?.version, 40);
-    const code = typeof req.body?.code === 'string' ? req.body.code : '';
-    const stdin = typeof req.body?.stdin === 'string' ? req.body.stdin : '';
-
-    if (!language || !version) return res.status(400).json({ error: 'Choose a supported programming language.' });
-    if (!code.trim()) return res.status(400).json({ error: 'Write your code before submitting it.' });
-    if (code.length > 16000) return res.status(413).json({ error: 'Code is too long. Keep submissions under 16,000 characters.' });
-    if (stdin.length > 4000) return res.status(413).json({ error: 'Test input is too long. Keep it under 4,000 characters.' });
-
-    try {
-      const runtimeResponse = await fetch(`${pistonBaseUrl}/api/v2/runtimes`, { signal: AbortSignal.timeout(8000) });
-      if (!runtimeResponse.ok) return res.status(502).json({ error: 'Unable to verify the selected compiler runtime.' });
-      const runtimeList = await runtimeResponse.json() as Array<{ language?: string; version?: string }>;
-      const runtime = runtimeList.find((item) => item.language === language && item.version === version);
-      if (!runtime) return res.status(400).json({ error: 'That language runtime is not currently supported. Refresh the language list and try again.' });
-
-      const extensionByLanguage: Record<string, string> = { python: 'py', python3: 'py', javascript: 'js', nodejs: 'js', typescript: 'ts', tsx: 'tsx', c: 'c', 'c++': 'cpp', cpp: 'cpp', java: 'java', csharp: 'cs', 'c#': 'cs', go: 'go', rust: 'rs', ruby: 'rb', php: 'php', swift: 'swift', kotlin: 'kt', dart: 'dart', scala: 'scala', perl: 'pl', lua: 'lua', bash: 'sh', shell: 'sh', r: 'r', haskell: 'hs', elixir: 'ex', erlang: 'erl', clojure: 'clj', ocaml: 'ml', fsharp: 'fs', 'f#': 'fs', pascal: 'pas', fortran: 'f90', cobol: 'cob', assembly: 'asm', nasm: 'asm', sql: 'sql' };
-      const extension = extensionByLanguage[language.toLowerCase()] || 'txt';
-      const fileName = language.toLowerCase() === 'java' ? 'Main.java' : 'main.' + extension;
-
-      const executionResponse = await fetch(`${pistonBaseUrl}/api/v2/execute`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          language,
-          version,
-          files: [{ name: fileName, content: code }],
-          stdin,
-          args: [],
-          compile_timeout: 10000,
-          run_timeout: 5000,
-          compile_memory_limit: 128000000,
-          run_memory_limit: 128000000,
-        }),
-        signal: AbortSignal.timeout(20000),
-      });
-      const payload = await executionResponse.json() as Record<string, unknown>;
-      if (!executionResponse.ok) {
-        const message = sanitizeText((payload.message || payload.error) as string, 400);
-        return res.status(502).json({ error: message || 'The external code runner could not execute this submission.' });
-      }
-      return res.json(payload);
-    } catch (err) {
-      console.error('AI Classroom code execution failed:', getErrorMessage(err));
-      return res.status(502).json({ error: 'The isolated code runner is unavailable or timed out. Please try again shortly.' });
-    }
+  app.post('/api/classroom/execute', (_req, res) => {
+    return res.status(410).json({ error: 'Code execution now runs locally in your browser. Refresh the Classroom page to use the browser-based Python and JavaScript runners.' });
   });
 
   // MODULE 7: AI Career Assistant Chatbot
