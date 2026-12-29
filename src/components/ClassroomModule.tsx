@@ -42,6 +42,12 @@ function toPlainLesson(raw: string): string {
 
 
 async function runCodeInBrowser(language: string, code: string, stdin: string) {
+  if (language === 'html' || language === 'css') {
+    const preview = language === 'html'
+      ? code
+      : `<!doctype html><html><head><meta charset="utf-8"><style>${code}</style></head><body><h1>CSS Preview</h1><p>Edit your CSS to style this page.</p><button>Sample button</button></body></html>`;
+    return { stdout: 'Live preview generated below.', stderr: '', code: 0, preview };
+  }
   const workerSource = `
     self.onmessage = async (event) => {
       const { language, code, stdin } = event.data;
@@ -63,9 +69,23 @@ async function runCodeInBrowser(language: string, code: string, stdin: string) {
           pyodide.setStderr({ batched: (value) => { stderr += value + '\\n'; } });
           pyodide.setStdin({ stdin: () => inputLines.length ? inputLines.shift() : null });
           await pyodide.runPythonAsync(code);
+        } else if (language === 'sql') {
+          importScripts('https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js');
+          const SQL = await initSqlJs({ locateFile: (file) => 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/' + file });
+          const db = new SQL.Database();
+          const results = db.exec(code);
+          stdout = results.length
+            ? results.map((result) => [result.columns.join(' | '), ...result.values.map((row) => row.map((value) => value === null ? 'NULL' : String(value)).join(' | '))].join('\\n')).join('\\n\\n')
+            : 'SQL executed successfully. No rows returned.';
+          db.close();
         } else {
+          let executableCode = code;
+          if (language === 'typescript') {
+            importScripts('https://cdnjs.cloudflare.com/ajax/libs/typescript/5.7.3/typescript.min.js');
+            executableCode = ts.transpile(code, { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.None });
+          }
           const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-          await new AsyncFunction('console', 'prompt', 'input', code)(safeConsole, () => inputLines.shift() ?? '', () => inputLines.shift() ?? '');
+          await new AsyncFunction('console', 'prompt', 'input', executableCode)(safeConsole, () => inputLines.shift() ?? '', () => inputLines.shift() ?? '');
         }
         self.postMessage({ stdout, stderr, code: 0 });
       } catch (error) {
@@ -125,7 +145,7 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
   const [code, setCode] = useState('');
   const [stdin, setStdin] = useState('');
   const [expectedOutput, setExpectedOutput] = useState('');
-  const [execution, setExecution] = useState<{ output: string; error: string; status: string } | null>(null);
+  const [execution, setExecution] = useState<{ output: string; error: string; status: string; preview?: string } | null>(null);
   const [running, setRunning] = useState(false);
   const [speechStatus, setSpeechStatus] = useState<'idle' | 'speaking' | 'paused'>('idle');
   const plainLesson = useMemo(() => toPlainLesson(lesson), [lesson]);
@@ -136,7 +156,7 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
     const browserRuntimes: Runtime[] = [
       { language: 'python3', version: '3.12 (Pyodide)', aliases: ['python'], supported: true },
       { language: 'javascript', version: 'Browser JavaScript', aliases: ['js', 'ecmascript'], supported: true },
-      { language: 'typescript', version: 'Runner coming soon', aliases: ['ts'] },
+      { language: 'typescript', version: 'TypeScript 5.7 (Web Worker)', aliases: ['ts'], supported: true },
       { language: 'java', version: 'Runner coming soon', aliases: ['jdk'] },
       { language: 'c', version: 'Runner coming soon', aliases: ['clang', 'gcc'] },
       { language: 'c++', version: 'Runner coming soon', aliases: ['cpp', 'cplusplus'] },
@@ -154,10 +174,10 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
       { language: 'lua', version: 'Runner coming soon' },
       { language: 'haskell', version: 'Runner coming soon', aliases: ['hs'] },
       { language: 'elixir', version: 'Runner coming soon' },
-      { language: 'sql', version: 'Runner coming soon', aliases: ['sqlite', 'mysql', 'postgresql'] },
+      { language: 'sql', version: 'SQLite (sql.js)', aliases: ['sqlite'], supported: true },
       { language: 'bash', version: 'Runner coming soon', aliases: ['shell', 'sh'] },
-      { language: 'html', version: 'Runner coming soon' },
-      { language: 'css', version: 'Runner coming soon' },
+      { language: 'html', version: 'Browser live preview', supported: true },
+      { language: 'css', version: 'Browser live preview', supported: true },
       { language: 'assembly', version: 'Runner coming soon', aliases: ['asm'] },
     ];
     setRuntimes(browserRuntimes);
@@ -251,9 +271,10 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
       const hasExpectedOutput = expectedOutput.trim().length > 0;
       const outputMatches = hasExpectedOutput && actualOutput === expectedOutput.trim();
       setExecution({
-        output: result.stdout || '(Program finished with no output.)',
+        output: result.stdout || (result.preview ? 'Preview is ready below.' : '(Program finished with no output.)'),
         error: result.stderr,
-        status: result.code !== 0 ? 'Check errors' : hasExpectedOutput ? (outputMatches ? 'Test passed' : 'Test failed') : 'Completed',
+        preview: result.preview,
+        status: result.code !== 0 ? 'Check errors' : result.preview ? 'Preview ready' : hasExpectedOutput ? (outputMatches ? 'Test passed' : 'Test failed') : 'Completed',
       });
     } catch (error) {
       setExecution({ output: '', error: error instanceof Error ? error.message : 'Code execution failed.', status: 'Failed' });
@@ -356,8 +377,9 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
             {execution ? <div className="mt-4 space-y-3">
               <div className="flex items-center justify-between"><span className="text-xs text-slate-500">Execution status</span><span className={`rounded-full px-2 py-1 text-xs font-semibold ${execution.status === 'Completed' || execution.status === 'Test passed' ? 'bg-emerald-500/10 text-emerald-500' : execution.status === 'Test failed' ? 'bg-rose-500/10 text-rose-500' : 'bg-amber-500/10 text-amber-500'}`}>{execution.status}</span></div>
               {execution.output && <div><p className="mb-1 text-xs font-semibold text-slate-500">Output</p><pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-950 p-3 font-mono text-xs text-emerald-200">{execution.output}</pre></div>}
+              {execution.preview && <div><p className="mb-1 text-xs font-semibold text-slate-500">Live preview</p><iframe title="Classroom code preview" sandbox="allow-scripts" srcDoc={execution.preview} className="h-64 w-full rounded-lg border border-slate-300 bg-white dark:border-slate-700" /></div>}
               {execution.error && <div><p className="mb-1 text-xs font-semibold text-rose-500">Errors / feedback</p><pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-rose-950/30 p-3 font-mono text-xs text-rose-300">{execution.error}</pre></div>}
-            </div> : <p className="mt-4 text-xs leading-5 text-slate-500">25+ languages are searchable. Python and JavaScript currently run in a temporary browser worker; other languages are listed as coming soon until their runners are connected. Never paste passwords, API keys, or private data into code examples.</p>}
+            </div> : <p className="mt-4 text-xs leading-5 text-slate-500">Python, JavaScript, TypeScript, SQL, HTML and CSS are runnable in the browser. Other listed languages are searchable but still need a compiler runner. Never paste passwords, API keys, or private data into code examples.</p>}
           </div>
         </div>
       </section>
