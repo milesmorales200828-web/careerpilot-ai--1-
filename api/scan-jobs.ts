@@ -176,8 +176,63 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
         console.error('OpenRouter fallback failed:', detail);
-        console.error('All job-scan AI providers failed:', { gemini: geminiFailure, groqConfigured: Boolean(groqKey), openaiConfigured: Boolean(openaiKey), openRouter: detail });
-        return fail(res, 503, 'AI job scanning is temporarily unavailable. Please try again in a moment.');
+        console.error('OpenRouter fallback failed; trying public job-board API:', detail);
+      }
+    }
+
+    // Keyless fallback: query Arbeitnow's public job-board API when every AI provider is unavailable.
+    // Only return listings whose direct job URL is supplied by the source and whose content indicates entry-level eligibility.
+    if (!rawAnswer.trim()) {
+      try {
+        const boardResponse = await fetch('https://www.arbeitnow.com/api/job-board-api?page=1', {
+          headers: { Accept: 'application/json' },
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!boardResponse.ok) throw new Error(`Arbeitnow HTTP ${boardResponse.status}`);
+        const boardData = await boardResponse.json() as {
+          data?: Array<{ title?: string; company_name?: string; description?: string; url?: string; location?: string; remote?: boolean; tags?: string[]; job_types?: string[]; created_at?: string }>;
+        };
+        const roleTerms = targetRole.toLowerCase().split(/[^a-z0-9+#.]+/).filter(term => term.length > 2);
+        const entryLevelPattern = /\b(fresher|entry[ -]?level|graduate|junior|intern(ship)?|trainee|0\s*[-–to]+\s*1\s*years?|no experience)\b/i;
+        const normalizedLocation = location.toLowerCase();
+        const boardJobs = (boardData.data || []).map(item => {
+          const description = String(item.description || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&amp;|&#39;|&quot;/g, ' ').replace(/\s+/g, ' ').trim();
+          const title = String(item.title || '');
+          const company = String(item.company_name || '');
+          const tags = Array.isArray(item.tags) ? item.tags.join(' ') : '';
+          const jobTypes = Array.isArray(item.job_types) ? item.job_types.join(' ') : '';
+          const searchable = `${title} ${description} ${tags} ${jobTypes}`.toLowerCase();
+          const roleHits = roleTerms.filter(term => searchable.includes(term));
+          const skillHits = skills.filter(skill => searchable.includes(skill.toLowerCase()));
+          const locationText = String(item.location || '').toLowerCase();
+          const locationMatches = normalizedLocation === 'india'
+            ? /india|remote|anywhere/i.test(locationText) || item.remote === true
+            : locationText.includes(normalizedLocation) || (item.remote === true && /remote|anywhere/i.test(locationText));
+          const entryLevel = entryLevelPattern.test(`${title} ${description} ${tags} ${jobTypes}`);
+          const score = Math.min(95, 60 + roleHits.length * 8 + skillHits.length * 4);
+          return { item, title, company, searchable, roleHits, skillHits, locationMatches, entryLevel, score };
+        }).filter(job =>
+          job.title && job.company && job.roleHits.length > 0 && job.locationMatches && job.entryLevel &&
+          job.score >= 60 && typeof job.item.url === 'string' && /^https:\/\//i.test(job.item.url)
+        ).slice(0, 6);
+        if (boardJobs.length) {
+          sourceUrls = boardJobs.map(job => job.item.url as string);
+          rawAnswer = JSON.stringify(boardJobs.map(job => ({
+            title: job.title,
+            company: job.company,
+            matchScore: job.score,
+            matchingSkills: job.skillHits,
+            missingSkills: [],
+            reason: 'The public job-board listing identifies this as an entry-level opportunity; review the employer page for full requirements.',
+            applyLink: job.item.url,
+            source: 'Arbeitnow public job board',
+          })));
+          providerUsed = 'Arbeitnow public job board';
+        } else {
+          console.info('Arbeitnow fallback returned no listings matching the role, location, and entry-level filters.');
+        }
+      } catch (error) {
+        console.error('Public job-board fallback failed:', error instanceof Error ? error.message : String(error));
       }
     }
 
