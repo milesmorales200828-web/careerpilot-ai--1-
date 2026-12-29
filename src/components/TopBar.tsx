@@ -1,12 +1,9 @@
 import type { User } from 'firebase/auth';
-import { ArrowLeft, LogIn, LogOut, Menu, Moon, Sun, User as UserIcon } from 'lucide-react';
+import { LogIn, LogOut, Menu, Moon, Sun, User as UserIcon } from 'lucide-react';
 import type { AppSection } from '../types/career';
 
 interface TopBarProps {
   activeSection: AppSection;
-  canGoBack: boolean;
-  backSection?: AppSection;
-  onGoBack: () => void;
   onOpenMobileMenu: () => void;
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
@@ -31,9 +28,6 @@ export const SECTION_LABELS: Record<AppSection, string> = {
 
 export function TopBar({
   activeSection,
-  canGoBack,
-  backSection,
-  onGoBack,
   onOpenMobileMenu,
   theme,
   onToggleTheme,
@@ -43,8 +37,6 @@ export function TopBar({
   onSignOut,
   onGoToProfile,
 }: TopBarProps) {
-  const backTargetLabel = backSection ? SECTION_LABELS[backSection] : 'Overview Dashboard';
-
   return (
     <header className="sticky top-0 z-30 h-16 shrink-0 border-b border-slate-200 dark:border-slate-800/80 bg-white/90 dark:bg-[#0A0F22]/90 backdrop-blur-sm px-4 sm:px-6 flex items-center justify-between gap-4">
       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -57,18 +49,6 @@ export function TopBar({
           <Menu className="w-5 h-5" />
         </button>
 
-        {canGoBack && (
-          <button
-            type="button"
-            onClick={onGoBack}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-[#0D1326] text-slate-700 dark:text-slate-200 hover:border-violet-500 hover:text-violet-600 dark:hover:text-violet-300 text-xs font-medium transition-colors whitespace-nowrap shrink-0"
-            aria-label={`Back to ${backTargetLabel}`}
-            title={`Back to ${backTargetLabel}`}
-          >
-            <ArrowLeft className="w-4 h-4 shrink-0" />
-            <span className="hidden sm:inline">Back</span>
-          </button>
-        )}
 
         <div className="flex items-center gap-2 text-sm min-w-0">
           <span className="hidden md:inline text-slate-400 dark:text-slate-500 whitespace-nowrap">
