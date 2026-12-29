@@ -3,8 +3,6 @@ import {
   BookOpen,
   Briefcase,
   LayoutDashboard,
-  MessageSquare,
-  Search,
   Sparkles,
   UserCheck,
   Wrench,
@@ -27,10 +25,8 @@ const NAV_ITEMS: { id: AppSection; label: string; icon: typeof LayoutDashboard }
   { id: 'profile', label: 'User Profile', icon: UserCheck },
   { id: 'skills', label: 'Skill Assessment', icon: Wrench },
   { id: 'eligibility', label: 'AI Eligibility', icon: Sparkles },
-  { id: 'search', label: 'Job Search', icon: Search },
   { id: 'gap', label: 'Skill Gap Analysis', icon: BarChart3 },
   { id: 'resources', label: 'RESOURCES', icon: BookOpen },
-  { id: 'assistant', label: 'Career Assistant', icon: MessageSquare },
 ];
 
 export function Sidebar({
