@@ -256,7 +256,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const remoteJobs = (remoteData.jobs || []).map(item => {
               const title = String(item.title || '');
               const company = String(item.company_name || '');
-              const description = String(item.description || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&amp;|&#39;|&quot;/g, ' ').replace(/\\s+/g, ' ').trim();
+              const description = String(item.description || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&amp;|&#39;|&quot;/g, ' ').replace(/\s+/g, ' ').trim();
               const tags = Array.isArray(item.tags) ? item.tags.join(' ') : '';
               const searchable = `${title} ${description} ${tags} ${item.job_type || ''}`.toLowerCase();
               const roleHits = roleTerms.filter(term => searchable.includes(term));
@@ -272,7 +272,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }).filter(job =>
               job.title && job.company && job.roleHits.length > 0 && job.locationMatches &&
               job.entryLevel && job.score >= 60 && typeof job.item.url === 'string' &&
-              /^https:\\/\\//i.test(job.item.url)
+              /^https:\/\//i.test(job.item.url)
             ).slice(0, 6);
             if (remoteJobs.length) {
               sourceUrls = remoteJobs.map(job => job.item.url as string);
