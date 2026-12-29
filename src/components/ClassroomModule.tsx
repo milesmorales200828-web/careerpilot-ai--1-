@@ -86,7 +86,7 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
           skills: profile.skills.map((skill) => skill.name).slice(0, 25),
         }),
       });
-      const data = await response.json();
+      const data = await readApiJson(response);
       if (!response.ok) throw new Error(data.error || 'Unable to prepare this lesson.');
       setLesson(data.lesson || '');
       setLessonTitle(data.title || 'Your AI Classroom lesson');
@@ -114,7 +114,7 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ language, version: selectedRuntime.version, code, stdin }),
       });
-      const data = await response.json();
+      const data = await readApiJson(response);
       if (!response.ok) throw new Error(data.error || 'Code execution failed.');
       const compileOutput = data.compile?.output || '';
       const runOutput = data.run?.stdout ?? data.run?.output ?? '';
