@@ -39,6 +39,79 @@ function toPlainLesson(raw: string): string {
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 }
+
+
+let pyodideLoader: Promise<any> | null = null;
+
+async function runPythonInBrowser(code: string, stdin: string) {
+  if (!pyodideLoader) {
+    pyodideLoader = (async () => {
+      const moduleUrl = 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.mjs';
+      const pyodideModule = await import(/* @vite-ignore */ moduleUrl);
+      return pyodideModule.loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/' });
+    })();
+  }
+  const pyodide = await pyodideLoader;
+  let stdout = '';
+  let stderr = '';
+  const inputLines = stdin.split(/\r?\n/);
+  pyodide.setStdout({ batched: (value: string) => { stdout += value + '\n'; } });
+  pyodide.setStderr({ batched: (value: string) => { stderr += value + '\n'; } });
+  pyodide.setStdin({ stdin: () => inputLines.length ? inputLines.shift()! : null });
+  try {
+    await pyodide.runPythonAsync(code);
+    return { stdout: stdout.trimEnd(), stderr: stderr.trimEnd(), code: 0 };
+  } catch (error) {
+    return { stdout: stdout.trimEnd(), stderr: [stderr.trimEnd(), error instanceof Error ? error.message : String(error)].filter(Boolean).join('\n'), code: 1 };
+  }
+}
+
+async function runJavaScriptInBrowser(code: string, stdin: string) {
+  const frame = document.createElement('iframe');
+  frame.setAttribute('sandbox', 'allow-scripts');
+  frame.title = 'Isolated JavaScript code runner';
+  frame.style.display = 'none';
+  frame.srcdoc = \`<!doctype html><meta charset="utf-8"><script>
+    window.addEventListener('message', async (event) => {
+      const data = event.data || {};
+      if (data.type !== 'careerpilot-run') return;
+      let stdout = '';
+      let stderr = '';
+      const lines = String(data.stdin || '').split(/\\r?\\n/);
+      const write = (...values) => { stdout += values.map(value => typeof value === 'string' ? value : JSON.stringify(value)).join(' ') + '\\\\n'; };
+      const safeConsole = { log: write, info: write, warn: (...v) => { stderr += v.join(' ') + '\\\\n'; }, error: (...v) => { stderr += v.join(' ') + '\\\\n'; } };
+      try {
+        const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+        await new AsyncFunction('console', 'prompt', 'input', data.code)(safeConsole, () => lines.shift() ?? '', () => lines.shift() ?? '');
+        window.parent.postMessage({ type: 'careerpilot-result', id: data.id, stdout, stderr, code: 0 }, '*');
+      } catch (error) {
+        window.parent.postMessage({ type: 'careerpilot-result', id: data.id, stdout, stderr: stderr + (error && error.stack ? error.stack : String(error)), code: 1 }, '*');
+      }
+    });
+  <\\/script>\`;
+  document.body.appendChild(frame);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new Error('JavaScript runner took too long to start.')), 5000);
+      frame.onload = () => { window.clearTimeout(timer); resolve(); };
+    });
+    const id = \`cp-\${Date.now()}-\${Math.random().toString(36).slice(2)}\`;
+    return await new Promise<{ stdout: string; stderr: string; code: number }>((resolve, reject) => {
+      const timer = window.setTimeout(() => { window.removeEventListener('message', receive); reject(new Error('Code execution timed out after 10 seconds.')); }, 10000);
+      const receive = (event: MessageEvent) => {
+        if (event.source !== frame.contentWindow || event.data?.type !== 'careerpilot-result' || event.data?.id !== id) return;
+        window.clearTimeout(timer);
+        window.removeEventListener('message', receive);
+        resolve({ stdout: event.data.stdout || '', stderr: event.data.stderr || '', code: Number(event.data.code) || 0 });
+      };
+      window.addEventListener('message', receive);
+      frame.contentWindow?.postMessage({ type: 'careerpilot-run', id, code, stdin }, '*');
+    });
+  } finally {
+    frame.remove();
+  }
+}
+
 interface ClassroomModuleProps {
   profile: UserProfile;
 }
@@ -68,22 +141,12 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
   const plainLesson = useMemo(() => toPlainLesson(lesson), [lesson]);
 
   useEffect(() => {
-    let active = true;
-    fetch('/api/classroom/runtimes')
-      .then(async (response) => {
-        const data = await readApiJson(response);
-        if (!response.ok) throw new Error(data.error || 'Could not load coding languages.');
-        if (active && Array.isArray(data.runtimes)) {
-          setRuntimes(data.runtimes);
-          const preferred = data.runtimes.find((item: Runtime) => item.language === 'python3')
-            || data.runtimes.find((item: Runtime) => item.language === 'javascript');
-          if (preferred) setLanguage(preferred.language);
-        }
-      })
-      .catch(() => {
-        if (active) setExecution({ output: '', error: 'The code runner is temporarily unavailable. You can still study lessons.', status: 'Unavailable' });
-      });
-    return () => { active = false; };
+    const browserRuntimes: Runtime[] = [
+      { language: 'python3', version: '3.12 (Pyodide)', aliases: ['python'] },
+      { language: 'javascript', version: 'Browser JavaScript', aliases: ['js'] },
+    ];
+    setRuntimes(browserRuntimes);
+    setLanguage('python3');
   }, []);
 
   const selectedRuntime = useMemo(() => runtimes.find((item) => item.language === language), [runtimes, language]);
@@ -163,23 +226,18 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
     setRunning(true);
     setExecution(null);
     try {
-      const response = await fetch('/api/classroom/execute', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ language, version: selectedRuntime.version, code, stdin }),
-      });
-      const data = await readApiJson(response);
-      if (!response.ok) throw new Error(data.error || 'Code execution failed.');
-      const compileOutput = data.compile?.output || '';
-      const runOutput = data.run?.stdout ?? data.run?.output ?? '';
-      const errorOutput = [data.compile?.stderr, data.run?.stderr, data.compile?.code !== 0 ? data.compile?.output : '', data.run?.code !== 0 ? data.run?.output : ''].filter(Boolean).join('\n');
-      const actualOutput = runOutput.trim();
+      const result = language === 'python3'
+        ? await runPythonInBrowser(code, stdin)
+        : language === 'javascript'
+          ? await runJavaScriptInBrowser(code, stdin)
+          : (() => { throw new Error('This browser-based runner currently supports Python and JavaScript.'); })();
+      const actualOutput = result.stdout.trim();
       const hasExpectedOutput = expectedOutput.trim().length > 0;
       const outputMatches = hasExpectedOutput && actualOutput === expectedOutput.trim();
       setExecution({
-        output: [compileOutput, runOutput].filter(Boolean).join('\n') || '(Program finished with no output.)',
-        error: errorOutput,
-        status: data.run?.signal ? 'Stopped' : data.run?.code !== 0 ? 'Check errors' : hasExpectedOutput ? (outputMatches ? 'Test passed' : 'Test failed') : 'Completed',
+        output: result.stdout || '(Program finished with no output.)',
+        error: result.stderr,
+        status: result.code !== 0 ? 'Check errors' : hasExpectedOutput ? (outputMatches ? 'Test passed' : 'Test failed') : 'Completed',
       });
     } catch (error) {
       setExecution({ output: '', error: error instanceof Error ? error.message : 'Code execution failed.', status: 'Failed' });
