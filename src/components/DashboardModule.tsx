@@ -3,11 +3,12 @@ import {
   ArrowRight,
   BookOpen,
   Briefcase,
-  MessageSquare,
+  CheckCircle2,
+  MessageCircle,
   Search,
   Sparkles,
   Trash2,
-  UserCheck,
+  UserRound,
 } from 'lucide-react';
 import { POPULAR_SEARCH_ROLES, SAMPLE_DEMO_ROLES } from '../data/sampleData';
 import { computeWeightedJobMatch } from '../lib/matching';
@@ -58,432 +59,215 @@ export function DashboardModule({
   const recommendedPool =
     aiRoles.length > 0
       ? aiRoles
-      : SAMPLE_DEMO_ROLES.map((r) => computeWeightedJobMatch(profile, r));
+      : SAMPLE_DEMO_ROLES.map((role) => computeWeightedJobMatch(profile, role));
+  const topMatch = [...recommendedPool].sort(
+    (a, b) => b.matchPercentage - a.matchPercentage,
+  )[0];
 
-  const sortedPool = [...recommendedPool].sort((a, b) => b.matchPercentage - a.matchPercentage);
-  const topMatch = sortedPool[0];
-  const skillsPossessed = profile.skills.length;
-  const beginnerSkillsCount = profile.skills.filter((s) => s.proficiency === 'beginner').length;
-  const skillsToImprove = (topMatch?.missingSkills.length || 0) + beginnerSkillsCount;
-
-  const activeRoadmap = savedRoadmaps[0];
-  const roadmapProgress =
-    activeRoadmap && activeRoadmap.stages.length > 0
-      ? Math.round((activeRoadmap.completedMilestones.length / activeRoadmap.stages.length) * 100)
-      : 0;
-
-  const handleHomeSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const clean = homeQuery.trim();
-    if (!clean) {
-      onNavigate('search');
-      return;
-    }
-    onSearchFromHome(clean);
+  const handleSearch = (event: React.FormEvent) => {
+    event.preventDefault();
+    const query = homeQuery.trim();
+    if (query) onSearchFromHome(query);
+    else onNavigate('search');
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
-      {/* Main Home Screen Search Bar */}
-      <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display text-base sm:text-lg font-semibold text-slate-900 dark:text-white">
-              Search Jobs, Career Paths, or Ask AI
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Enter any job title to run an instant skill comparison, or send any career question straight to the AI chatbox.
+    <div className="mx-auto max-w-6xl space-y-7 pb-8">
+      <section className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#0D1326] sm:p-9">
+        <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-violet-500/10 blur-3xl" />
+        <div className="relative max-w-3xl space-y-5">
+          <div className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-medium text-violet-700 dark:border-violet-500/20 dark:bg-violet-500/10 dark:text-violet-300">
+            <Sparkles className="h-3.5 w-3.5" />
+            Your career journey starts here
+          </div>
+          <div className="space-y-2">
+            <h1 className="font-display text-3xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-4xl">
+              Hi{profile.fullName ? `, ${profile.fullName.split(' ')[0]}` : ''}! What would you like to become?
+            </h1>
+            <p className="max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300 sm:text-base">
+              Explore careers, understand the skills you need, and get a simple plan to reach your goal.
             </p>
+          </div>
+
+          <form onSubmit={handleSearch} className="flex flex-col gap-2 sm:flex-row">
+            <div className="relative min-w-0 flex-1">
+              <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                value={homeQuery}
+                onChange={(event) => setHomeQuery(event.target.value)}
+                placeholder="Try “Software Developer” or “Data Analyst”"
+                maxLength={160}
+                aria-label="Search for a career or job role"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3.5 pl-11 pr-4 text-sm text-slate-900 outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 dark:border-slate-700 dark:bg-[#070B19] dark:text-white"
+              />
+            </div>
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-violet-500"
+            >
+              Explore careers <ArrowRight className="h-4 w-4" />
+            </button>
+          </form>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-1 text-xs text-slate-500 dark:text-slate-400">Popular:</span>
+            {POPULAR_SEARCH_ROLES.slice(0, 4).map((role) => (
+              <button
+                key={role}
+                type="button"
+                onClick={() => onSearchFromHome(role)}
+                className="rounded-full border border-slate-200 px-3 py-1.5 text-xs text-slate-600 transition hover:border-violet-400 hover:text-violet-600 dark:border-slate-700 dark:text-slate-300 dark:hover:text-violet-300"
+              >
+                {role}
+              </button>
+            ))}
           </div>
           <button
             type="button"
-            onClick={onOpenChatbox}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-violet-600 dark:text-violet-400 hover:underline self-start sm:self-auto whitespace-nowrap shrink-0"
+            onClick={() => homeQuery.trim() ? onAskAiFromHome(homeQuery.trim()) : onOpenChatbox()}
+            className="inline-flex items-center gap-2 text-sm font-medium text-violet-700 hover:underline dark:text-violet-300"
           >
-            <MessageSquare className="w-3.5 h-3.5" />
-            <span>Open AI Chatbox</span>
+            <MessageCircle className="h-4 w-4" />
+            Not sure what to search? Ask CareerPilot AI
           </button>
-        </div>
-
-        <form onSubmit={handleHomeSearchSubmit} className="flex flex-col sm:flex-row gap-2.5">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={homeQuery}
-              onChange={(e) => setHomeQuery(e.target.value)}
-              placeholder="Search Software Developer, Data Analyst, Cybersecurity, Government Jobs, or any career question..."
-              maxLength={160}
-              className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#070B19] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
-            />
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="submit"
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0"
-            >
-              <Search className="w-4 h-4" />
-              <span>Search Role</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const q = homeQuery.trim();
-                if (q) {
-                  onAskAiFromHome(q);
-                } else {
-                  onOpenChatbox();
-                }
-              }}
-              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-violet-500 text-sm font-medium transition-colors whitespace-nowrap shrink-0"
-            >
-              <MessageSquare className="w-4 h-4" />
-              <span>Ask AI</span>
-            </button>
-          </div>
-        </form>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-slate-500 dark:text-slate-400">Popular searches:</span>
-          {POPULAR_SEARCH_ROLES.slice(0, 6).map((role) => (
-            <button
-              key={role}
-              type="button"
-              onClick={() => onSearchFromHome(role)}
-              className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#070B19] text-xs text-slate-700 dark:text-slate-300 hover:border-violet-500 hover:text-violet-600 dark:hover:text-violet-300 transition-colors whitespace-nowrap"
-            >
-              {role}
-            </button>
-          ))}
         </div>
       </section>
 
-      {/* Hero Overview Banner */}
-      <div className="relative rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] overflow-hidden">
-        <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
-          <div className="lg:col-span-8 p-6 sm:p-8 flex flex-col justify-between gap-5">
-            <div className="space-y-2">
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                {profile.highestQualification || 'Education'} ·{' '}
-                {profile.city ? `${profile.city}, ${profile.country}` : 'Global Career Workspace'}
-              </div>
-              <h2 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-white tracking-tight text-balance">
-                Welcome back, {profile.fullName || 'Career Explorer'}
-              </h2>
-              <p className="text-sm text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
-                Track weighted role matches, inspect skill gaps, and follow verified learning roadmaps tailored to your background.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => onNavigate('eligibility')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-medium transition-colors whitespace-nowrap"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Analyze Job Eligibility</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('resources')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-violet-500 text-xs font-medium transition-colors whitespace-nowrap"
-              >
-                <BookOpen className="w-4 h-4" />
-                <span>Open RESOURCES Roadmap</span>
-              </button>
-              {!isSignedIn && (
-                <button
-                  type="button"
-                  onClick={onSignIn}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-medium text-violet-700 dark:text-violet-300 hover:underline whitespace-nowrap"
-                >
-                  <span>Sign in with Google to sync to cloud</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="lg:col-span-4 relative min-h-[180px] bg-slate-900">
-            <img
-              src="/src/assets/images/career_hero_abstract_1796996977931.jpg"
-              alt="Architectural upward navigation planes"
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent flex items-end p-5">
-              <div className="text-xs text-slate-200">
-                <div className="font-medium">
-                  {aiRoles.length > 0 ? 'Live AI Career Guidance' : 'Sample Demo Baseline'}
-                </div>
-                <div className="text-slate-400">Weighted scoring across 4 pillars</div>
-              </div>
-            </div>
-          </div>
+      <section className="space-y-3">
+        <div>
+          <h2 className="font-display text-xl font-semibold text-slate-900 dark:text-white">Start with these 3 steps</h2>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">You can do them in order. Each step helps you move closer to your career goal.</p>
         </div>
-      </div>
+        <div className="grid gap-3 md:grid-cols-3">
+          <button
+            type="button"
+            onClick={() => onNavigate('profile')}
+            className="group rounded-2xl border border-slate-200 bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-violet-400 hover:shadow-md dark:border-slate-800 dark:bg-[#0D1326]"
+          >
+            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-300">
+              <UserRound className="h-5 w-5" />
+            </div>
+            <div className="mb-1 flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+              1. Add your profile
+              {profile.profileCompleted && <CheckCircle2 className="h-4 w-4 text-emerald-500" />}
+            </div>
+            <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">Tell us about your education, interests, and skills.</p>
+            <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-violet-600 dark:text-violet-300">
+              {profile.profileCompleted ? 'View profile' : 'Complete profile'} <ArrowRight className="h-3.5 w-3.5" />
+            </span>
+          </button>
 
-      {/* 6 Required Dashboard KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <button
-          type="button"
-          onClick={() => onNavigate('eligibility')}
-          className="text-left rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] p-5 hover:border-violet-500/60 transition-colors space-y-2"
-        >
-          <div className="text-xs text-slate-500 dark:text-slate-400">
-            Total Recommended Jobs
-          </div>
-          <div className="font-mono-num text-2xl font-semibold text-slate-900 dark:text-white">
-            {sortedPool.length}
-          </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400">
-            {aiRoles.length > 0 ? 'AI-analyzed roles' : 'Sample demo roles (run AI to refresh)'}
-          </div>
-        </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('eligibility')}
+            className="group rounded-2xl border border-slate-200 bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-violet-400 hover:shadow-md dark:border-slate-800 dark:bg-[#0D1326]"
+          >
+            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-300">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <div className="mb-1 text-sm font-semibold text-slate-900 dark:text-white">2. Find your career match</div>
+            <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">See which roles match your current skills and what you can improve.</p>
+            <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-violet-600 dark:text-violet-300">
+              Check my matches <ArrowRight className="h-3.5 w-3.5" />
+            </span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => topMatch && onInspectGap(topMatch)}
-          className="text-left rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] p-5 hover:border-violet-500/60 transition-colors space-y-2"
-        >
-          <div className="text-xs text-slate-500 dark:text-slate-400">Best Job Match</div>
-          <div className="font-mono-num text-2xl font-semibold text-emerald-600 dark:text-emerald-400">
-            {topMatch ? `${topMatch.matchPercentage}%` : '—'}
-          </div>
-          <div className="text-xs text-slate-700 dark:text-slate-300 truncate">
-            {topMatch ? topMatch.jobTitle : 'Complete profile to compute match'}
-          </div>
-        </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('resources')}
+            className="group rounded-2xl border border-slate-200 bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-violet-400 hover:shadow-md dark:border-slate-800 dark:bg-[#0D1326]"
+          >
+            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300">
+              <BookOpen className="h-5 w-5" />
+            </div>
+            <div className="mb-1 text-sm font-semibold text-slate-900 dark:text-white">3. Build a learning plan</div>
+            <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">Get a step-by-step roadmap with learning resources.</p>
+            <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-violet-600 dark:text-violet-300">
+              Create my roadmap <ArrowRight className="h-3.5 w-3.5" />
+            </span>
+          </button>
+        </div>
+      </section>
 
-        <button
-          type="button"
-          onClick={() => onNavigate('skills')}
-          className="text-left rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] p-5 hover:border-violet-500/60 transition-colors space-y-2"
-        >
-          <div className="text-xs text-slate-500 dark:text-slate-400">Skills Possessed</div>
-          <div className="font-mono-num text-2xl font-semibold text-slate-900 dark:text-white">
-            {skillsPossessed}
+      <section className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1326] sm:p-6">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">Your career match</h2>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">A starting point based on your profile</p>
+            </div>
+            <button type="button" onClick={() => onNavigate('eligibility')} className="text-xs font-semibold text-violet-600 hover:underline dark:text-violet-300">View all</button>
           </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400">
-            In your assessment inventory
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('gap')}
-          className="text-left rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] p-5 hover:border-violet-500/60 transition-colors space-y-2"
-        >
-          <div className="text-xs text-slate-500 dark:text-slate-400">Skills to Improve</div>
-          <div className="font-mono-num text-2xl font-semibold text-amber-600 dark:text-amber-400">
-            {skillsToImprove}
-          </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400">
-            Missing or beginner-level skills for top role
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('resources')}
-          className="text-left rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] p-5 hover:border-violet-500/60 transition-colors space-y-2"
-        >
-          <div className="text-xs text-slate-500 dark:text-slate-400">
-            Learning Roadmap Progress
-          </div>
-          <div className="font-mono-num text-2xl font-semibold text-violet-600 dark:text-violet-400">
-            {activeRoadmap ? `${roadmapProgress}%` : '0%'}
-          </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-            {activeRoadmap ? activeRoadmap.targetRole : 'No active roadmap yet'}
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('search')}
-          className="text-left rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] p-5 hover:border-violet-500/60 transition-colors space-y-2"
-        >
-          <div className="text-xs text-slate-500 dark:text-slate-400">Recent Job Searches</div>
-          <div className="font-mono-num text-2xl font-semibold text-slate-900 dark:text-white">
-            {recentSearches.length}
-          </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-            {recentSearches[0] ? `Latest: ${recentSearches[0].queryTitle}` : 'Search any role title'}
-          </div>
-        </button>
-      </div>
-
-      {/* Main Content Split: Best Match + Saved Jobs & Roadmaps */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] p-6 space-y-5">
-          <div className="flex items-center justify-between">
-            <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-              Top Role Snapshot
-            </h3>
-            <button
-              type="button"
-              onClick={() => topMatch && onInspectGap(topMatch)}
-              className="text-xs font-medium text-violet-600 dark:text-violet-400 hover:underline"
-            >
-              Inspect Gap
-            </button>
-          </div>
-
           {topMatch ? (
-            <div className="flex flex-col sm:flex-row items-center gap-5">
-              <MatchDonutChart percentage={topMatch.matchPercentage} size={116} />
-              <div className="space-y-2 text-center sm:text-left">
-                <div className="text-xs text-slate-500 dark:text-slate-400">
-                  {topMatch.industry}
-                </div>
-                <div className="font-display text-lg font-semibold text-slate-900 dark:text-white">
-                  {topMatch.jobTitle}
-                </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {topMatch.eligibilityExplanation}
-                </p>
+            <div className="flex flex-col items-center gap-4 sm:flex-row">
+              <MatchDonutChart percentage={topMatch.matchPercentage} size={104} />
+              <div className="min-w-0 flex-1 text-center sm:text-left">
+                <p className="text-xs text-slate-500 dark:text-slate-400">{topMatch.industry}</p>
+                <h3 className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">{topMatch.jobTitle}</h3>
+                <p className="mt-2 line-clamp-3 text-xs leading-5 text-slate-600 dark:text-slate-300">{topMatch.eligibilityExplanation}</p>
+                <button type="button" onClick={() => onInspectGap(topMatch)} className="mt-3 text-xs font-semibold text-violet-600 hover:underline dark:text-violet-300">See skills to learn <ArrowRight className="ml-1 inline h-3 w-3" /></button>
+                {aiRoles.length === 0 && <p className="mt-2 text-[11px] text-slate-400">Example match — run an AI analysis for personalised results.</p>}
               </div>
             </div>
           ) : (
-            <p className="text-xs text-slate-500">Add your profile and skills to see matches.</p>
-          )}
-
-          {!profile.profileCompleted && (
-            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-                <UserCheck className="w-4 h-4 text-violet-500 shrink-0" />
-                <span>Finish your multi-step profile for sharper results.</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('profile')}
-                className="text-xs font-medium text-violet-600 dark:text-violet-400 hover:underline whitespace-nowrap"
-              >
-                Edit Profile
-              </button>
-            </div>
+            <p className="text-sm text-slate-500 dark:text-slate-400">Add your profile and skills to see career matches.</p>
           )}
         </div>
 
-        {/* Saved Jobs & Saved Roadmaps */}
-        <div className="lg:col-span-7 space-y-6">
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Briefcase className="w-4 h-4 text-violet-500" />
-                <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-                  Saved Jobs ({savedJobs.length})
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('eligibility')}
-                className="text-xs font-medium text-violet-600 dark:text-violet-400 hover:underline"
-              >
-                Browse Matches
-              </button>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1326] sm:p-6">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-semibold text-slate-900 dark:text-white">Your saved work</h2>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Pick up where you left off</p>
             </div>
-
-            {savedJobs.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                No saved roles yet. Bookmark roles from AI Eligibility Analysis or Job Search.
-              </p>
-            ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                {savedJobs.map((job) => (
-                  <div
-                    key={job.id}
-                    className="py-3 flex items-center justify-between gap-4"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onInspectGap(job)}
-                      className="text-left min-w-0 flex-1"
-                    >
-                      <div className="text-sm font-medium text-slate-900 dark:text-white hover:text-violet-600 dark:hover:text-violet-400 truncate">
-                        {job.jobTitle}
-                      </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                        {job.industry} · {job.missingSkills.length} missing skills
-                      </div>
-                    </button>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className="font-mono-num text-xs font-semibold text-violet-600 dark:text-violet-400">
-                        {job.matchPercentage}%
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => void onRemoveSavedJob(job.id)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500"
-                        aria-label={`Remove ${job.jobTitle}`}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
-
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1326] p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Search className="w-4 h-4 text-violet-500" />
-                <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
-                  Saved Learning Roadmaps ({savedRoadmaps.length})
-                </h3>
+          <div className="space-y-4">
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <span className="flex items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-200"><Briefcase className="h-4 w-4 text-violet-500" /> Saved careers</span>
+                <button type="button" onClick={() => onNavigate('eligibility')} className="text-xs text-violet-600 hover:underline dark:text-violet-300">{savedJobs.length} · View</button>
               </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('resources')}
-                className="text-xs font-medium text-violet-600 dark:text-violet-400 hover:underline"
-              >
-                Create Roadmap
-              </button>
+              {savedJobs.length ? savedJobs.slice(0, 2).map((job) => (
+                <div key={job.id} className="flex items-center gap-2 border-t border-slate-100 py-2.5 dark:border-slate-800">
+                  <button type="button" onClick={() => onInspectGap(job)} className="min-w-0 flex-1 text-left">
+                    <span className="block truncate text-sm font-medium text-slate-800 dark:text-slate-200">{job.jobTitle}</span>
+                    <span className="text-xs text-slate-500">{job.matchPercentage}% match · {job.missingSkills.length} skills to learn</span>
+                  </button>
+                  <button type="button" onClick={() => void onRemoveSavedJob(job.id)} aria-label={`Remove ${job.jobTitle}`} className="rounded-lg p-2 text-slate-400 hover:text-rose-500"><Trash2 className="h-4 w-4" /></button>
+                </div>
+              )) : <p className="text-xs text-slate-500">Save a career match to find it here later.</p>}
             </div>
-
-            {savedRoadmaps.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                No saved roadmaps yet. Open RESOURCES to generate a personalized learning path.
-              </p>
-            ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                {savedRoadmaps.map((rm) => {
-                  const pct =
-                    rm.stages.length > 0
-                      ? Math.round((rm.completedMilestones.length / rm.stages.length) * 100)
-                      : 0;
-                  return (
-                    <div
-                      key={rm.id}
-                      className="py-3 flex items-center justify-between gap-4"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onOpenRoadmap(rm)}
-                        className="text-left min-w-0 flex-1"
-                      >
-                        <div className="text-sm font-medium text-slate-900 dark:text-white hover:text-violet-600 dark:hover:text-violet-400 truncate">
-                          {rm.targetRole}
-                        </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
-                          {rm.estimatedDuration} · {rm.completedMilestones.length}/{rm.stages.length} stages
-                        </div>
-                      </button>
-                      <span className="font-mono-num text-xs font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
-                        {pct}%
-                      </span>
-                    </div>
-                  );
-                })}
+            <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="flex items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-200"><BookOpen className="h-4 w-4 text-emerald-500" /> Learning plans</span>
+                <button type="button" onClick={() => onNavigate('resources')} className="text-xs text-violet-600 hover:underline dark:text-violet-300">{savedRoadmaps.length} · View</button>
               </div>
-            )}
+              {savedRoadmaps.length ? savedRoadmaps.slice(0, 2).map((roadmap) => {
+                const progress = roadmap.stages.length ? Math.round((roadmap.completedMilestones.length / roadmap.stages.length) * 100) : 0;
+                return (
+                  <button key={roadmap.id} type="button" onClick={() => onOpenRoadmap(roadmap)} className="flex w-full items-center justify-between gap-3 border-t border-slate-100 py-2.5 text-left dark:border-slate-800">
+                    <span className="min-w-0"><span className="block truncate text-sm font-medium text-slate-800 dark:text-slate-200">{roadmap.targetRole}</span><span className="text-xs text-slate-500">{roadmap.completedMilestones.length} of {roadmap.stages.length} steps completed</span></span>
+                    <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">{progress}%</span>
+                  </button>
+                );
+              }) : <p className="text-xs text-slate-500">Create a learning plan to keep your next steps in one place.</p>}
+            </div>
           </div>
         </div>
-      </div>
+      </section>
+
+      {!isSignedIn && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-violet-200 bg-violet-50 p-4 dark:border-violet-500/20 dark:bg-violet-500/10 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-slate-900 dark:text-white">Keep your progress safe</p>
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Sign in with Google to sync your profile, saved careers, and learning plans.</p>
+          </div>
+          <button type="button" onClick={onSignIn} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-violet-500">Sign in <ArrowRight className="h-3.5 w-3.5" /></button>
+        </div>
+      )}
+      {isSignedIn && recentSearches.length > 0 && (
+        <p className="text-center text-xs text-slate-400">Your latest search: {recentSearches[0].queryTitle}</p>
+      )}
     </div>
   );
 }

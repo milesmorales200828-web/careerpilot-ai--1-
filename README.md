@@ -61,3 +61,4 @@ npm start
 6. **Skill Gap Analysis**: Color-coded comparison dashboard (Available, Needs Assessment, Missing) with charts and actionable recommendations.
 7. **RESOURCES & Roadmap**: Personalized beginner-to-advanced learning sequence with verified free and optional paid links and milestone progress tracking.
 8. **AI Career Chatbox**: Docked floating chatbox available on every view plus a full-screen Career Assistant view.
+

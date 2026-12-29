@@ -1,4 +1,12 @@
-type ProviderName = 'Gemini' | 'OpenAI' | 'Claude' | 'Groq';
+type ProviderName = 'Gemini' | 'OpenAI' | 'Claude' | 'Groq' | 'OpenRouter';
+
+// Reject paid model IDs from stale environment settings.
+function getOpenRouterModel(): string {
+  const configured = process.env.OPENROUTER_MODEL?.trim();
+  return configured === 'openrouter/free' || configured?.endsWith(':free')
+    ? configured
+    : 'openrouter/free';
+}
 
 interface ProviderResult {
   provider: ProviderName;
@@ -9,7 +17,7 @@ export interface MultiProviderAnalysis {
   role: Record<string, unknown>;
   providersUsed: ProviderName[];
   providersFailed: ProviderName[];
-  consensus: 'four-provider' | 'multi-provider' | 'single-provider';
+  consensus: 'multi-provider' | 'single-provider';
 }
 
 function extractJson(text: string): Record<string, unknown> {
@@ -81,7 +89,7 @@ async function callProvider(
   signal: AbortSignal,
 ): Promise<ProviderResult> {
   const prompt = buildPrompt(jobTitle, profileContext);
-  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(18000)]);
+  const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
   let response: Response;
 
   if (provider === 'Gemini') {
@@ -124,15 +132,40 @@ async function callProvider(
       }),
       signal: requestSignal,
     });
-  } else {
-    response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+  } else if (provider === 'Groq') {
+    const groqRequest = (model: string) => fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
       body: JSON.stringify({
-        model: process.env.GROQ_JOB_MODEL || 'llama-3.3-70b-versatile',
+        model,
         messages: [{ role: 'system', content: 'You are a careful occupational analyst. Return valid JSON only.' }, { role: 'user', content: prompt }],
         response_format: { type: 'json_object' },
         temperature: 0.2,
+      }),
+      signal: requestSignal,
+    });
+    const configuredGroqModel = process.env.GROQ_JOB_MODEL || 'openai/gpt-oss-20b';
+    response = await groqRequest(configuredGroqModel);
+    if (response.status === 404 && configuredGroqModel !== 'openai/gpt-oss-20b') {
+      console.warn('Configured Groq job model unavailable. Retrying with openai/gpt-oss-20b.');
+      response = await groqRequest('openai/gpt-oss-20b');
+    }
+  } else {
+    response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+        'HTTP-Referer': process.env.APP_URL || 'https://careerpilot.ai',
+        'X-Title': 'CareerPilot AI',
+      },
+      body: JSON.stringify({
+        model: getOpenRouterModel(),
+        messages: [{ role: 'system', content: 'You are a careful occupational analyst. Return valid JSON only.' }, { role: 'user', content: prompt }],
+        // The free-model router may select models without JSON-mode support.
+              // The prompt itself requests valid JSON; extractJsonBlock handles fenced output.
+        temperature: 0.2,
+        max_tokens: 2200,
       }),
       signal: requestSignal,
     });
@@ -152,6 +185,7 @@ export async function analyzeJobWithProviders(
   if (process.env.OPENAI_API_KEY) configured.push('OpenAI');
   if (process.env.ANTHROPIC_API_KEY) configured.push('Claude');
   if (process.env.GROQ_API_KEY) configured.push('Groq');
+  if (process.env.OPENROUTER_API_KEY) configured.push('OpenRouter');
 
   if (configured.length === 0) {
     throw new Error('No AI provider keys are configured. Add Gemini, OpenAI, Anthropic, and Groq keys to the server environment.');
@@ -167,8 +201,13 @@ export async function analyzeJobWithProviders(
   let winner: ProviderResult;
   try {
     winner = await Promise.any(requests);
-  } catch {
-    throw new Error('All configured AI providers failed. Check API keys, model access, quotas, and server logs.');
+  } catch (error) {
+    const reasons = error instanceof AggregateError ? error.errors : [error];
+    const details = reasons.map((reason) =>
+      reason instanceof Error ? reason.message : String(reason),
+    );
+    console.error('Role-analysis provider failures:', details);
+    throw new Error(`All configured AI providers failed: ${details.slice(0, 5).join(' | ')}`);
   } finally {
     // Once a winner exists (or all providers fail), stop any remaining work.
     controller.abort();

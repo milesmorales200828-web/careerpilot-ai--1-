@@ -1,22 +1,68 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root {
+  color-scheme: light;
+  --cp-ink: #142238;
+  --cp-muted: #64748b;
+  --cp-accent: #0f9f9a;
+  --cp-accent-strong: #087f86;
+  --cp-violet: #5264d9;
+  --cp-canvas: #f4f7fb;
+  /* Replace the old purple accent with a calm teal-to-ocean palette across Tailwind utilities. */
+  --color-violet-50: #effcf9;
+  --color-violet-100: #d7f7f0;
+  --color-violet-200: #b1eee3;
+  --color-violet-300: #7ce0d2;
+  --color-violet-400: #43cbbf;
+  --color-violet-500: #20b3aa;
+  --color-violet-600: #0f948f;
+  --color-violet-700: #117873;
+  --color-violet-800: #145f5d;
+  --color-violet-900: #164f4e;
+  --color-violet-950: #082f32;
+}
+.dark {
+  color-scheme: dark;
+  --cp-ink: #e7edf7;
+  --cp-muted: #9aa9bd;
+  --cp-accent: #45d2c2;
+  --cp-accent-strong: #24b8b0;
+  --cp-violet: #8b9bff;
+  --cp-canvas: #091321;
+}
+
 @layer base {
+  html { scroll-behavior: smooth; }
   body {
     font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
+    background: var(--cp-canvas);
+    color: var(--cp-ink);
   }
-
   h1, h2, h3, h4, .font-display {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    letter-spacing: -0.025em;
   }
-
+  button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
+  ::selection { background: rgba(69, 210, 194, .28); color: inherit; }
+  :focus-visible { outline-color: #20b8b0; }
   .font-mono-num {
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
     font-variant-numeric: tabular-nums;
   }
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
+.tabular-nums { font-variant-numeric: tabular-nums; }
+
+* { scrollbar-width: thin; scrollbar-color: #8aa2b8 transparent; }
+.dark * { scrollbar-color: #34475d transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
 }

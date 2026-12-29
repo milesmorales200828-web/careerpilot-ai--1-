@@ -198,7 +198,7 @@ export function JobSearchModule({
               </div>
               {activeSearchResult.providersUsed && activeSearchResult.providersUsed.length > 0 && (
                 <div className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1">
-                  AI verified by: {activeSearchResult.providersUsed.join(' + ')}
+                  AI provider used: {activeSearchResult.providersUsed.join(' + ')}
                 </div>
               )}
               {activeSearchResult.providersFailed && activeSearchResult.providersFailed.length > 0 && (

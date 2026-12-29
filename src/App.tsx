@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { AssistantModule } from './components/AssistantModule';
 import { DashboardModule } from './components/DashboardModule';
+import { ClassroomModule } from './components/ClassroomModule';
 import { EligibilityModule } from './components/EligibilityModule';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FloatingAiChatbox } from './components/FloatingAiChatbox';
 import { JobSearchModule } from './components/JobSearchModule';
+import { JobAlertsPanel, type JobAlert } from './components/JobAlertsPanel';
 import { ProfileModule } from './components/ProfileModule';
 import { ResourcesModule } from './components/ResourcesModule';
 import { Sidebar } from './components/Sidebar';
@@ -114,16 +116,7 @@ function CareerPilotWorkspace() {
   });
 
   const [profile, setProfile] = useState<UserProfile>(loadInitialGuestProfile);
-  const [activeSection, setActiveSection] = useState<AppSection>(() => {
-    const initial = loadInitialGuestProfile();
-    let skipped = false;
-    try {
-      skipped = localStorage.getItem(ONBOARDING_SKIPPED_KEY) === 'true';
-    } catch {
-      skipped = false;
-    }
-    return !initial.profileCompleted && !skipped ? 'profile' : 'dashboard';
-  });
+  const [activeSection, setActiveSection] = useState<AppSection>('dashboard');
   const [sectionHistory, setSectionHistory] = useState<AppSection[]>([]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -133,17 +126,6 @@ function CareerPilotWorkspace() {
     setActiveSection(nextSection);
   };
 
-  const handleGoBack = () => {
-    if (sectionHistory.length > 0) {
-      const previous = sectionHistory[sectionHistory.length - 1];
-      setSectionHistory((history) => history.slice(0, -1));
-      setActiveSection(previous);
-      return;
-    }
-    if (activeSection !== 'dashboard') {
-      setActiveSection('dashboard');
-    }
-  };
 
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -161,6 +143,66 @@ function CareerPilotWorkspace() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatboxOpen, setChatboxOpen] = useState(false);
   const [pendingChatPrompt, setPendingChatPrompt] = useState<string | null>(null);
+  const [jobAlertsOpen, setJobAlertsOpen] = useState(false);
+  const [jobAlerts, setJobAlerts] = useState<JobAlert[]>([]);
+  const [jobScanLoading, setJobScanLoading] = useState(false);
+  const [jobScanDemoMode, setJobScanDemoMode] = useState(false);
+  const [jobScanMessage, setJobScanMessage] = useState('');
+  const [jobAlertsRead, setJobAlertsRead] = useState(false);
+  // Prevent an older in-flight search from restoring alerts after skills change.
+  const jobScanRequestId = useRef(0);
+
+  const scanJobs = async (
+    targetRoleInput = profile.careerPreferences.trim() || profile.interests[0] || 'Software Developer',
+    locationInput = profile.city || profile.state || profile.country || 'India',
+    experienceLevel = 'Fresher / Entry-level',
+    skillsToMatch: UserSkill[] = profile.skills,
+  ) => {
+    const requestId = ++jobScanRequestId.current;
+    const targetRole = targetRoleInput.trim();
+    const location = locationInput.trim();
+    if (skillsToMatch.length === 0) {
+      setJobAlerts([]);
+      setJobScanDemoMode(false);
+      setJobScanLoading(false);
+      setJobScanMessage('Add skills in Skill Assessment to get personalised job matches.');
+      setJobAlertsRead(true);
+      setJobAlertsOpen(true);
+      return;
+    }
+    setJobScanLoading(true);
+    setJobScanDemoMode(false);
+    setJobScanMessage('Connecting to Gemini and refreshing matches for your latest skills...');
+    try {
+      const response = await fetch('/api/scan-jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          skills: skillsToMatch.map((skill) => skill.name),
+          targetRole,
+          location,
+          experienceLevel,
+        }),
+        signal: AbortSignal.timeout(40000),
+      });
+      const payload = await response.json().catch(() => ({})) as { jobs?: JobAlert[]; demoMode?: boolean; message?: string; error?: string };
+      if (!response.ok || payload.error) throw new Error(payload.error || `Job scan failed (HTTP ${response.status}).`);
+      const results = Array.isArray(payload.jobs) ? payload.jobs : [];
+      if (requestId !== jobScanRequestId.current) return;
+      setJobAlerts(results);
+      setJobScanDemoMode(Boolean(payload.demoMode));
+      setJobScanMessage(payload.message || (results.length ? `Scan complete: ${results.length} matches found.` : 'No roles reached the 60% match threshold. Try another target role.'));
+      setJobAlertsRead(false);
+    } catch (error) {
+      if (requestId !== jobScanRequestId.current) return;
+      const detail = error instanceof Error && error.name === 'TimeoutError'
+        ? 'The scan took too long. Please try again.'
+        : error instanceof Error ? error.message : 'Unable to scan jobs right now.';
+      setJobScanMessage(`Scan error: ${detail}`);
+    } finally {
+      if (requestId === jobScanRequestId.current) setJobScanLoading(false);
+    }
+  };
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -210,11 +252,7 @@ function CareerPilotWorkspace() {
         }
 
         setProfile(loadedProfile);
-        if (!loadedProfile.profileCompleted) {
-          setActiveSection('profile');
-        } else {
-          setActiveSection((prev) => (prev === 'profile' ? 'dashboard' : prev));
-        }
+        // Keep the dashboard as the landing screen; profile setup is available from navigation.
 
         const [jobs, roadmaps, searches, chats] = await Promise.all([
           listSavedJobs(firebaseUser.uid, loadedProfile),
@@ -321,6 +359,16 @@ function CareerPilotWorkspace() {
   };
 
   const handleSaveSkills = async (nextSkills: UserSkill[]) => {
+    // Invalidate any search started with the previous skill set.
+    jobScanRequestId.current += 1;
+    // Clear previous matches immediately so alerts never show jobs based on outdated skills.
+    setJobAlerts([]);
+    setJobScanDemoMode(false);
+    setJobScanMessage(nextSkills.length
+      ? 'Your skills changed. Refreshing job matches with your updated skills...'
+      : 'All skills were removed. Add skills to generate personalised job alerts.');
+    setJobAlertsRead(true);
+
     setProfile((prev) => {
       const next = { ...prev, skills: nextSkills };
       if (!user) {
@@ -338,6 +386,14 @@ function CareerPilotWorkspace() {
       } catch (err) {
         setAuthBannerError(formatFriendlyError(err, 'Unable to save skill changes to cloud.'));
       }
+    }
+
+    // Refresh only when there are skills to match. Empty skills must leave no stale alerts.
+    setJobAlertsOpen(true);
+    if (nextSkills.length > 0) {
+      setJobScanMessage('Your skills were updated. Open AI Job Alerts and run a scan to refresh matches.');
+    } else {
+      setJobScanLoading(false);
     }
   };
 
@@ -537,13 +593,6 @@ function CareerPilotWorkspace() {
   };
 
   const profileCompletion = computeProfileCompletion(profile);
-  const canGoBack = sectionHistory.length > 0 || activeSection !== 'dashboard';
-  const backSection: AppSection | undefined =
-    sectionHistory.length > 0
-      ? sectionHistory[sectionHistory.length - 1]
-      : activeSection !== 'dashboard'
-        ? 'dashboard'
-        : undefined;
 
   return (
     <div className="min-h-screen flex bg-slate-50 dark:bg-[#070B19] text-slate-900 dark:text-slate-100">
@@ -560,9 +609,6 @@ function CareerPilotWorkspace() {
       <div className="flex-1 flex flex-col min-w-0">
         <TopBar
           activeSection={activeSection}
-          canGoBack={canGoBack}
-          backSection={backSection}
-          onGoBack={handleGoBack}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           theme={theme}
           onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
@@ -571,6 +617,8 @@ function CareerPilotWorkspace() {
           onSignIn={() => void handleSignIn()}
           onSignOut={() => void handleSignOut()}
           onGoToProfile={() => navigateToSection('profile')}
+          unreadJobCount={jobAlertsRead ? 0 : jobAlerts.length}
+          onOpenJobAlerts={() => { setJobAlertsOpen(true); setJobAlertsRead(true); }}
         />
 
         {authBannerError && (
@@ -666,6 +714,10 @@ function CareerPilotWorkspace() {
             />
           )}
 
+          {activeSection === 'classroom' && (
+            <ClassroomModule profile={profile} />
+          )}
+
           {activeSection === 'resources' && (
             <ResourcesModule
               profile={profile}
@@ -690,6 +742,19 @@ function CareerPilotWorkspace() {
           )}
         </main>
       </div>
+
+      <JobAlertsPanel
+        open={jobAlertsOpen}
+        onClose={() => setJobAlertsOpen(false)}
+        jobs={jobAlerts}
+        loading={jobScanLoading}
+        demoMode={jobScanDemoMode}
+        message={jobScanMessage}
+        initialTargetRole={profile.careerPreferences.trim() || profile.interests[0] || 'Software Developer'}
+        initialLocation={[profile.city, profile.state, profile.country].filter(Boolean).join(', ') || 'India'}
+        skills={profile.skills.map((skill) => skill.name)}
+        onScan={(role, location, level) => void scanJobs(role, location, level)}
+      />
 
       {activeSection !== 'assistant' && (
         <FloatingAiChatbox
