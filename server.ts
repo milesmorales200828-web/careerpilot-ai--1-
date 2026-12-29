@@ -1491,7 +1491,9 @@ Rules:
         error: 'I could not reliably access the contents of this YouTube video. Please try again later or paste its transcript so I can teach the correct subject.'
       });
     }
-\n    const providers: ClassroomFallbackProvider[] = ['OpenAI', 'Claude', 'Groq', 'OpenRouter'];
+
+
+    const providers: ClassroomFallbackProvider[] = ['OpenAI', 'Claude', 'Groq', 'OpenRouter'];
     for (const provider of providers) {
       const keyConfigured = provider === 'OpenAI' ? Boolean(process.env.OPENAI_API_KEY?.trim())
         : provider === 'Claude' ? Boolean(process.env.ANTHROPIC_API_KEY?.trim())
