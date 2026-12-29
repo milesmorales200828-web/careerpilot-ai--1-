@@ -38,17 +38,46 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const location = typeof body?.location === 'string' && body.location.trim() ? body.location.trim().slice(0, 100) : 'India';
     if (!targetRole || skills.length === 0) return fail(res, 400, 'Add a target role and at least one skill before scanning.');
 
-    const query = encodeURIComponent(`${targetRole} ${location}`);
-    const jobsResponse = await fetch(`https://jsearch.p.rapidapi.com/search?query=${query}&num_pages=1`, {
-      headers: { 'X-RapidAPI-Key': rapidKey, 'X-RapidAPI-Host': 'jsearch.p.rapidapi.com' },
-      signal: AbortSignal.timeout(15000),
+    const searchParams = new URLSearchParams({
+      query: `${targetRole} ${location}`,
+      page: '1',
+      num_pages: '1',
+      country: 'in',
+      date_posted: 'all',
+    });
+    const jobsResponse = await fetch(`https://jsearch.p.rapidapi.com/search?${searchParams.toString()}`, {
+      headers: {
+        'X-RapidAPI-Key': rapidKey,
+        'X-RapidAPI-Host': 'jsearch.p.rapidapi.com',
+        'Accept': 'application/json',
+      },
+      signal: AbortSignal.timeout(20000),
     });
 
-    if (jobsResponse.status === 429) return demo(res, 'JSearch rate limit reached. Showing clearly labelled demo samples; try again after your RapidAPI quota resets.');
-    if (jobsResponse.status === 403) return fail(res, 502, 'RapidAPI rejected this request (403). Check that the JSearch API is subscribed and RAPIDAPI_KEY is correct.');
-    if (!jobsResponse.ok) return fail(res, 502, `JSearch could not return jobs (HTTP ${jobsResponse.status}). Check your RapidAPI plan and key.`);
+    if (jobsResponse.status === 429) return demo(res, 'JSearch rate limit reached. Showing clearly labelled demo samples; check your RapidAPI quota and try again later.');
+    const responseText = await jobsResponse.text();
+    if (!jobsResponse.ok) {
+      let providerDetail = responseText.slice(0, 700);
+      try {
+        const parsedError = JSON.parse(responseText) as { message?: string; error?: string; detail?: string };
+        providerDetail = parsedError.message || parsedError.error || parsedError.detail || providerDetail;
+      } catch { /* Keep the raw provider response for diagnosis. */ }
 
-    const jobsPayload = await jobsResponse.json() as { data?: Array<Record<string, unknown>> };
+      if (jobsResponse.status === 404) {
+        return fail(res, 502, `JSearch returned HTTP 404. This usually means the JSearch endpoint is unavailable for this RapidAPI subscription or the API host/route is incorrect. Confirm that you subscribed to "JSearch" on RapidAPI and that the key belongs to the same RapidAPI account. Provider response: ${providerDetail}`);
+      }
+      if (jobsResponse.status === 403) {
+        return fail(res, 502, `RapidAPI returned HTTP 403. Subscribe to the JSearch API and check that RAPIDAPI_KEY belongs to that account. Provider response: ${providerDetail}`);
+      }
+      return fail(res, 502, `JSearch request failed (HTTP ${jobsResponse.status}). Provider response: ${providerDetail}`);
+    }
+
+    let jobsPayload: { data?: Array<Record<string, unknown>> };
+    try {
+      jobsPayload = JSON.parse(responseText) as { data?: Array<Record<string, unknown>> };
+    } catch {
+      return fail(res, 502, 'JSearch returned a response that was not valid JSON. Check the RapidAPI subscription and try again.');
+    }
     const jobs = (jobsPayload.data || []).slice(0, 6).map((job) => ({
       title: String(job.job_title || 'Role not specified'),
       company: String(job.employer_name || 'Company not specified'),
