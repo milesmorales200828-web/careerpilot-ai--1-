@@ -39,9 +39,6 @@ export function LandingExperience({ onLaunch }: LandingExperienceProps) {
         .cp-road:before,.cp-road:after { content:'';position:absolute;top:0;bottom:0;width:3px;background:linear-gradient(transparent,#54e8ff,transparent);box-shadow:0 0 18px #35d9f4; }
         .cp-road:before{left:18%}.cp-road:after{right:18%}
         .cp-roadline { position:absolute; z-index:0; left:50%; bottom:0; width:5px; height:48%; transform:translateX(-50%); background:repeating-linear-gradient(180deg,#d7f8ff 0 32px,transparent 32px 72px); opacity:.85; animation:cp-drive 1.4s linear infinite; mask-image:linear-gradient(transparent,#000); }
-        .cp-car { position:absolute; z-index:1; bottom:5%; left:57%; width:clamp(120px,18vw,240px); height:76px; transform:translateX(-50%); border-radius:48% 48% 18% 18%; background:linear-gradient(160deg,#8da8bf,#172c43 52%,#050b13); border:1px solid rgba(130,222,255,.8); box-shadow:0 0 28px rgba(49,201,255,.35),0 24px 38px #02060b; }
-        .cp-car:before{content:'';position:absolute;left:19%;right:19%;top:-22px;height:38px;border-radius:55% 55% 10% 10%;background:linear-gradient(135deg,#203b55,#0a1420);border:1px solid #7bb4d2}
-        .cp-car:after{content:'';position:absolute;left:9%;right:9%;bottom:12px;height:5px;background:#ff5368;box-shadow:0 0 16px #ff5368;border-radius:8px}
         .cp-gate { border:1px solid rgba(85,225,255,.7);background:rgba(5,25,44,.52);box-shadow:0 0 28px rgba(43,199,255,.25),inset 0 0 24px rgba(43,199,255,.1);backdrop-filter:blur(10px); }
         .cp-float { animation:cp-float 5s ease-in-out infinite; }
         .cp-float-delay { animation:cp-float 5.8s ease-in-out 1s infinite; }
@@ -51,11 +48,11 @@ export function LandingExperience({ onLaunch }: LandingExperienceProps) {
         @keyframes cp-rise{to{opacity:1;transform:translateY(0)}}
         .cp-progress { transition:width .12s linear; }
         @media(prefers-reduced-motion:reduce){.cp-roadline,.cp-float,.cp-float-delay{animation:none!important}.cp-reveal{opacity:1;transform:none;animation:none}}
-        @media(max-width:700px){.cp-city{width:80%;right:-15%;height:25%;bottom:28%}.cp-mountain{width:110%;height:35%;bottom:28%}.cp-road{height:42%;width:150vw}.cp-car{left:58%;bottom:4%;height:52px}.cp-gate{font-size:11px}}
+        @media(max-width:700px){.cp-city{width:80%;right:-15%;height:25%;bottom:28%}.cp-mountain{width:110%;height:35%;bottom:28%}.cp-road{height:42%;width:150vw}.cp-gate{font-size:11px}}
       `}</style>
       <div className="fixed top-0 left-0 right-0 z-50 h-1 bg-white/10"><div className="cp-progress h-full bg-cyan-300" style={{ width: (progress * 100) + '%' }} /></div>
       <section id="home" className="cp-hero flex min-h-screen flex-col">
-        <div className="cp-sky"/><div className="cp-mountain"/><div className="cp-city"/><div className="cp-road"/><div className="cp-roadline"/><div className="cp-car"/>
+        <div className="cp-sky"/><div className="cp-mountain"/><div className="cp-city"/><div className="cp-road"/><div className="cp-roadline"/>
         <header className="relative z-20 mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 md:px-8">
           <a href="#home" className="flex items-center gap-3 text-xl font-black tracking-tight"><span className="grid h-11 w-11 place-items-center rounded-full border border-cyan-300/60 bg-slate-950/50 text-cyan-300"><Compass size={27}/></span><span>CareerPilot <b className="text-cyan-300">AI</b></span></a>
           <nav className="cp-nav hidden items-center gap-7 rounded-full px-7 py-3 text-sm text-slate-100 md:flex"><button onClick={()=>jumpTo('home')}>Home</button><button onClick={()=>jumpTo('journey')}>Features</button><button onClick={()=>jumpTo('about')}>About</button></nav>
