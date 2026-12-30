@@ -39,12 +39,12 @@ function CareerRoadScene() {
     scene.add(goldLight);
 
     const roadPoints = [
-      new THREE.Vector3(-4.2, -1.3, 7),
-      new THREE.Vector3(-2.7, -0.8, 3),
-      new THREE.Vector3(-1.4, -0.2, -1),
-      new THREE.Vector3(0.3, 0.5, -5),
-      new THREE.Vector3(1.6, 1.2, -10),
-      new THREE.Vector3(2.2, 1.8, -15),
+      new THREE.Vector3(-4.2, -1.3, 9),
+      new THREE.Vector3(-2.7, -0.8, 4),
+      new THREE.Vector3(-1.4, -0.2, -2),
+      new THREE.Vector3(0.3, 0.5, -10),
+      new THREE.Vector3(1.6, 1.2, -19),
+      new THREE.Vector3(2.2, 1.8, -29),
     ];
     const roadCurve = new THREE.CatmullRomCurve3(roadPoints);
     const road = new THREE.Mesh(
@@ -60,7 +60,7 @@ function CareerRoadScene() {
     scene.add(roadGlow);
 
     const gates: THREE.Group[] = [];
-    [-1, -6, -11].forEach((z, index) => {
+    [-3, -12, -21].forEach((z, index) => {
       const gate = new THREE.Group();
       const material = new THREE.MeshStandardMaterial({
         color: 0xfbbf24,
@@ -95,12 +95,12 @@ function CareerRoadScene() {
     beaconRing.rotation.x = Math.PI / 2;
     beaconRing.position.y = 0.25;
     beacon.add(beaconRing);
-    beacon.position.set(2.2, 1.3, -15);
+    beacon.position.set(2.2, 1.3, -29);
     scene.add(beacon);
 
     const stars = new THREE.Points(
       new THREE.BufferGeometry().setFromPoints(Array.from({ length: 140 }, () =>
-        new THREE.Vector3((Math.random() - 0.5) * 24, (Math.random() - 0.5) * 13, -Math.random() * 23),
+        new THREE.Vector3((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 16, -Math.random() * 38),
       )),
       new THREE.PointsMaterial({ color: 0x93c5fd, size: 0.035, transparent: true, opacity: 0.75 }),
     );
@@ -147,17 +147,17 @@ function CareerRoadScene() {
       // starting point toward the beacon instead of moving only inside the hero.
       const travel = scrollProgress;
       camera.position.set(
-        Math.sin(travel * Math.PI * 1.2) * 1.6,
-        5.5 - travel * 1.45,
-        13 - travel * 21,
+        Math.sin(travel * Math.PI * 2) * 0.65,
+        5.5 + Math.sin(travel * Math.PI) * 0.35,
+        17,
       );
       camera.lookAt(
-        Math.sin(travel * Math.PI * 1.2) * 0.55,
-        0.15 + travel * 1.15,
-        -3 - travel * 15,
+        Math.sin(travel * Math.PI * 2) * 0.25,
+        0.1 + Math.sin(travel * Math.PI) * 0.25,
+        -10,
       );
       gates.forEach((gate, index) => {
-        const milestoneProgress = Math.max(0, Math.min(1, (travel - index * 0.22) * 3.8));
+        const milestoneProgress = Math.max(0, Math.min(1, (travel - index * 0.28) * 3.4));
         gate.rotation.y = milestoneProgress * 0.28;
         gate.scale.setScalar(0.92 + milestoneProgress * 0.08);
         const gateMaterial = (gate.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
