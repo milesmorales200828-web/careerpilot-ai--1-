@@ -265,8 +265,9 @@ function CareerRoadScene() {
 
 export function LandingPage({ onLaunch, onSignIn }: LandingPageProps) {
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-[#070B19] text-slate-100">
-      <CareerRoadScene />
+    <div className="relative min-h-screen overflow-x-clip bg-[#15263b] text-slate-100">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 bg-cover bg-center bg-no-repeat" style={{ backgroundImage: "url('/career-road-bg.svg')" }} />
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-r from-[#071526]/65 via-[#071526]/20 to-transparent" />
       <header className="relative z-20 mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
         <a href="#home" className="flex items-center gap-3 font-display text-lg font-bold tracking-tight">
           <span className="grid h-10 w-10 place-items-center rounded-xl border border-sky-400/30 bg-sky-400/10 text-sky-300">✦</span>
