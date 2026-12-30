@@ -24,13 +24,13 @@ function CareerRoadScene() {
     }
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-    camera.position.set(0, 5.5, 13);
+    const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 140);
+    camera.position.set(0, 7.2, 17);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    renderer.setClearColor(0x070b19, 0);
+    renderer.setClearColor(0x9bc9e8, 1);
     host.appendChild(renderer.domElement);
 
-    scene.add(new THREE.AmbientLight(0x9bbcff, 1.5));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
     const keyLight = new THREE.PointLight(0x38bdf8, 45, 24);
     keyLight.position.set(-3, 5, 5);
     scene.add(keyLight);
@@ -47,17 +47,84 @@ function CareerRoadScene() {
       new THREE.Vector3(2.2, 1.8, -29),
     ];
     const roadCurve = new THREE.CatmullRomCurve3(roadPoints);
+
+    // Bright sunrise sky and soft atmospheric lighting.
+    scene.background = new THREE.Color(0x9bc9e8);
+    scene.fog = new THREE.Fog(0x9bc9e8, 28, 78);
+    scene.add(new THREE.HemisphereLight(0xeaf7ff, 0x536b82, 2.1));
+    const sunLight = new THREE.DirectionalLight(0xffe3b0, 2.6);
+    sunLight.position.set(-8, 15, 8);
+    scene.add(sunLight);
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(180, 180),
+      new THREE.MeshStandardMaterial({ color: 0x718b78, roughness: 1, metalness: 0 }),
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(0, -2.25, -22);
+    scene.add(ground);
+
+    // Layered distant hills give the road a real landscape to travel through.
+    for (let i = 0; i < 9; i += 1) {
+      const hill = new THREE.Mesh(
+        new THREE.SphereGeometry(1, 18, 12),
+        new THREE.MeshStandardMaterial({
+          color: i % 2 ? 0x718f9a : 0x829d91,
+          roughness: 1,
+          flatShading: true,
+        }),
+      );
+      const side = i % 2 ? 1 : -1;
+      hill.position.set(side * (8 + (i % 3) * 3), -1.4 + (i % 2) * 0.5, -22 - i * 3.5);
+      hill.scale.set(5 + (i % 3) * 1.5, 4 + (i % 2) * 2, 7);
+      scene.add(hill);
+    }
+
+    // Build a broad asphalt ribbon that follows the curved career path.
+    const segments = 140;
+    const frames = roadCurve.computeFrenetFrames(segments, false);
+    const roadVertices: number[] = [];
+    const roadIndices: number[] = [];
+    for (let i = 0; i <= segments; i += 1) {
+      const point = roadCurve.getPointAt(i / segments);
+      const side = frames.binormals[i];
+      const left = point.clone().addScaledVector(side, -1.45);
+      const right = point.clone().addScaledVector(side, 1.45);
+      roadVertices.push(left.x, left.y, left.z, right.x, right.y, right.z);
+      if (i < segments) {
+        const a = i * 2;
+        roadIndices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+    const roadGeometry = new THREE.BufferGeometry();
+    roadGeometry.setAttribute('position', new THREE.Float32BufferAttribute(roadVertices, 3));
+    roadGeometry.setIndex(roadIndices);
+    roadGeometry.computeVertexNormals();
     const road = new THREE.Mesh(
-      new THREE.TubeGeometry(roadCurve, 100, 0.11, 10, false),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x075985, emissiveIntensity: 3.2, metalness: 0.45, roughness: 0.3 }),
+      roadGeometry,
+      new THREE.MeshStandardMaterial({ color: 0x344553, roughness: 0.92, metalness: 0.04, side: THREE.DoubleSide }),
     );
     scene.add(road);
 
-    const roadGlow = new THREE.Mesh(
-      new THREE.TubeGeometry(roadCurve, 100, 0.24, 8, false),
-      new THREE.MeshBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.34 }),
-    );
-    scene.add(roadGlow);
+    // Reflective lane edges and short center markings make the road readable.
+    const edgeMaterial = new THREE.MeshStandardMaterial({ color: 0x8bdcff, emissive: 0x168ac0, emissiveIntensity: 0.8, roughness: 0.35 });
+    [-1.38, 1.38].forEach((offset) => {
+      const edgePoints = roadCurve.getPoints(100).map((point, index, points) => {
+        const tangent = roadCurve.getTangent(index / (points.length - 1));
+        const side = new THREE.Vector3().crossVectors(tangent, new THREE.Vector3(0, 1, 0)).normalize();
+        return point.addScaledVector(side, offset);
+      });
+      scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edgePoints), 100, 0.035, 6, false), edgeMaterial));
+    });
+    const laneMaterial = new THREE.MeshBasicMaterial({ color: 0xe6f5ff });
+    for (let i = 8; i < 130; i += 12) {
+      const point = roadCurve.getPointAt(i / segments);
+      const tangent = roadCurve.getTangentAt(i / segments);
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.035, 0.72), laneMaterial);
+      dash.position.copy(point).add(new THREE.Vector3(0, 0.045, 0));
+      dash.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tangent);
+      scene.add(dash);
+    }
 
     const gates: THREE.Group[] = [];
     [-3, -12, -21].forEach((z, index) => {
@@ -148,7 +215,7 @@ function CareerRoadScene() {
       const travel = scrollProgress;
       camera.position.set(
         Math.sin(travel * Math.PI * 2) * 0.65,
-        5.5 + Math.sin(travel * Math.PI) * 0.35,
+        7.2 + Math.sin(travel * Math.PI) * 0.35,
         17,
       );
       camera.lookAt(
@@ -215,8 +282,8 @@ export function LandingPage({ onLaunch, onSignIn }: LandingPageProps) {
 
       <main id="home" className="relative z-10">
         <section className="relative isolate flex min-h-[760px] items-center">
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070B19]/55 via-[#070B19]/35 to-transparent" />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#070B19]/65 to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#071526]/35 via-[#071526]/15 to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#070B19]/25 to-transparent" />
           <div className="relative z-10 mx-auto grid w-full max-w-7xl gap-10 px-5 pb-24 pt-16 sm:px-8 lg:grid-cols-[1.05fr_.95fr] lg:items-center">
             <div className="max-w-2xl">
               <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-sky-300/20 bg-sky-300/[0.07] px-4 py-2 text-xs font-semibold uppercase tracking-[.2em] text-sky-200">
