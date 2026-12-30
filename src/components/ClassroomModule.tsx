@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Code2, FileText, Link2, Loader2, Play, Youtube, Volume2, Pause, Square } from 'lucide-react';
 import type { UserProfile } from '../types/career';
+import { BeginnerErrorExplainer } from './BeginnerErrorExplainer';
 
 type SourceKind = 'youtube' | 'website' | 'pdf' | 'text';
 type Runtime = { language: string; version: string; aliases?: string[]; supported?: boolean };
@@ -379,6 +380,7 @@ export function ClassroomModule({ profile }: ClassroomModuleProps) {
               {execution.output && <div><p className="mb-1 text-xs font-semibold text-slate-500">Output</p><pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-950 p-3 font-mono text-xs text-emerald-200">{execution.output}</pre></div>}
               {execution.preview && <div><p className="mb-1 text-xs font-semibold text-slate-500">Live preview</p><iframe title="Classroom code preview" sandbox="allow-scripts" srcDoc={execution.preview} className="h-64 w-full rounded-lg border border-slate-300 bg-white dark:border-slate-700" /></div>}
               {execution.error && <div><p className="mb-1 text-xs font-semibold text-rose-500">Errors / feedback</p><pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-rose-950/30 p-3 font-mono text-xs text-rose-300">{execution.error}</pre></div>}
+              {execution.error && <BeginnerErrorExplainer error={execution.error} language={language} code={code} />}
             </div> : <p className="mt-4 text-xs leading-5 text-slate-500">Python, JavaScript, TypeScript, SQL, HTML and CSS are runnable in the browser. Other listed languages are searchable but still need a compiler runner. Never paste passwords, API keys, or private data into code examples.</p>}
           </div>
         </div>
