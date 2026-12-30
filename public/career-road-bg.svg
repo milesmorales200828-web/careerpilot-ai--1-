@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#173c70"/><stop offset=".48" stop-color="#f2a66f"/><stop offset=".72" stop-color="#f7c58b"/><stop offset="1" stop-color="#6e8790"/></linearGradient>
+ <radialGradient id="sun"><stop stop-color="#fffbd9"/><stop offset=".25" stop-color="#ffe3a0"/><stop offset="1" stop-color="#ffb45d" stop-opacity="0"/></radialGradient>
+ <linearGradient id="mountain" x2="0" y2="1"><stop stop-color="#405a6d"/><stop offset="1" stop-color="#172c42"/></linearGradient>
+ <linearGradient id="road" x2="0" y2="1"><stop stop-color="#65717b"/><stop offset=".45" stop-color="#303d4a"/><stop offset="1" stop-color="#101a29"/></linearGradient>
+ <linearGradient id="glow" x2="0" y2="1"><stop stop-color="#ffdc9b" stop-opacity=".9"/><stop offset="1" stop-color="#ffdc9b" stop-opacity="0"/></linearGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="34"/></filter>
+ <filter id="soft"><feGaussianBlur stdDeviation="8"/></filter>
+</defs>
+<rect width="1920" height="1080" fill="url(#sky)"/>
+<circle cx="1020" cy="445" r="230" fill="url(#sun)"/>
+<circle cx="1020" cy="445" r="54" fill="#fff1c4"/>
+<g fill="#fff0d4" opacity=".28" filter="url(#blur)"><ellipse cx="510" cy="260" rx="390" ry="55"/><ellipse cx="1330" cy="220" rx="360" ry="48"/></g>
+<path d="M0 560 130 430 250 500 390 330 530 485 700 360 850 520 1010 370 1180 530 1340 350 1500 500 1670 330 1840 500 1920 440V760H0Z" fill="url(#mountain)"/>
+<path d="M0 625 170 530 320 590 510 455 660 590 850 475 1010 610 1200 460 1380 590 1570 445 1750 570 1920 485V820H0Z" fill="#344f5b" opacity=".9"/>
+<path d="M0 670 Q350 590 650 660T1250 640T1920 620V1080H0Z" fill="#3f6259"/>
+<path d="M0 730 Q360 650 650 720T1260 680T1920 700V1080H0Z" fill="#243e3b"/>
+<g fill="#162f30"><path d="M0 560q35-140 70 0 35-190 70 0 40-130 80 0v230H0Z"/><path d="M1770 590q35-150 70 0 35-180 70 0 40-130 80 0v230h-220Z"/></g>
+<!-- distant skyline -->
+<g fill="#24394b" opacity=".95"><path d="M1420 650V475h38v175h-38m55 0V390h46v260h-46m62 0V320h35v330h-35m50 0V430h54v220h-54m68 0V365h42v285h-42m54 0V490h45v160h-45m54 0V420h38v230h-38"/></g>
+<path d="M0 1080 760 660 1160 660 1920 1080Z" fill="url(#road)"/>
+<path d="M0 1080 830 665" stroke="#9adfff" stroke-width="8" opacity=".85"/><path d="M1920 1080 1090 665" stroke="#9adfff" stroke-width="8" opacity=".85"/>
+<path d="M960 1080 960 665" stroke="#fff4d6" stroke-width="9" stroke-dasharray="60 42" opacity=".9"/>
+<path d="M0 1080 830 665" stroke="#36b9ff" stroke-width="24" opacity=".25" filter="url(#soft)"/><path d="M1920 1080 1090 665" stroke="#36b9ff" stroke-width="24" opacity=".25" filter="url(#soft)"/>
+<path d="M830 665 Q960 610 1090 665" stroke="#ffd78b" stroke-width="5" fill="none" opacity=".8"/>
+<!-- distant illuminated career gateway -->
+<path d="M835 680V515Q835 400 960 400Q1085 400 1085 515V680" stroke="#ffca70" stroke-width="18" fill="none" opacity=".3" filter="url(#soft)"/>
+<path d="M850 680V520Q850 425 960 425Q1070 425 1070 520V680" stroke="#ffc96b" stroke-width="8" fill="none"/>
+<path d="M850 680V520Q850 425 960 425Q1070 425 1070 520V680" stroke="#fff0c8" stroke-width="2" fill="none" opacity=".9"/>
+<g fill="#fff0c8" opacity=".9"><circle cx="850" cy="690" r="7"/><circle cx="1070" cy="690" r="7"/><circle cx="960" cy="425" r="8"/></g>
+<!-- road lights -->
+<g fill="#62d6ff"><rect x="275" y="865" width="28" height="7" rx="3"/><rect x="1610" y="865" width="28" height="7" rx="3"/><rect x="600" y="735" width="18" height="5" rx="2"/><rect x="1300" y="735" width="18" height="5" rx="2"/></g>
+<g stroke="#ffe0a0" stroke-width="3" opacity=".35"><path d="M0 770 1920 770"/><path d="M0 805 1920 805"/></g>
+<rect width="1920" height="1080" fill="url(#glow)" opacity=".12"/>
+</svg>
