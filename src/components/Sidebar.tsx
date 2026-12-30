@@ -3,9 +3,7 @@ import {
   BookOpen,
   Briefcase,
   GraduationCap,
-  Search,
   LayoutDashboard,
-  Sparkles,
   Wrench,
   X,
 } from 'lucide-react';
@@ -25,8 +23,6 @@ interface SidebarProps {
 const NAV_ITEMS: { id: AppSection; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'skills', label: 'Skill Assessment', icon: Wrench },
-  { id: 'eligibility', label: 'AI Eligibility', icon: Sparkles },
-  { id: 'search', label: 'Job Search', icon: Search },
   { id: 'gap', label: 'Skill Gap Analysis', icon: BarChart3 },
   { id: 'resources', label: 'RESOURCES', icon: BookOpen },
   { id: 'classroom', label: 'AI Classroom', icon: GraduationCap },
