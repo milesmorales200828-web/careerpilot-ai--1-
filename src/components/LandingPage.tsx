@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { gsap } from 'gsap';
 
 type LandingPageProps = {
   onLaunch: () => void;
@@ -105,6 +106,10 @@ function CareerRoadScene() {
     );
     scene.add(stars);
 
+    if (!reducedMotion) {
+      gsap.to(beacon.rotation, { y: Math.PI * 2, duration: 12, repeat: -1, ease: 'none' });
+    }
+
     const resize = () => {
       const width = host.clientWidth || 1;
       const height = host.clientHeight || 1;
@@ -121,6 +126,7 @@ function CareerRoadScene() {
     const onScroll = () => {
       const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       scrollProgress = Math.min(1, Math.max(0, window.scrollY / max));
+      if (reducedMotion) render();
     };
     window.addEventListener('scroll', onScroll, { passive: true });
 
@@ -128,7 +134,6 @@ function CareerRoadScene() {
     const render = () => {
       if (!reducedMotion) {
         frame += 0.008;
-        beacon.rotation.y += 0.008;
         beaconCore.rotation.x += 0.006;
         stars.rotation.y = Math.sin(frame * 0.25) * 0.025;
       }
@@ -155,6 +160,7 @@ function CareerRoadScene() {
           materials.forEach((material) => material.dispose());
         }
       });
+      gsap.killTweensOf(beacon.rotation);
       renderer.dispose();
       renderer.domElement.remove();
     };
