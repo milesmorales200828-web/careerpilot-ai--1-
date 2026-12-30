@@ -49,11 +49,11 @@ export function LandingExperience({ onLaunch }: LandingExperienceProps) {
         @keyframes cp-drive{to{background-position:0 72px}}
         @keyframes cp-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
         @keyframes cp-rise{to{opacity:1;transform:translateY(0)}}
-        .cp-progress { transform-origin:left; transform:scaleX(var(--cp-progress)); }
+        .cp-progress { transition:width .12s linear; }
         @media(prefers-reduced-motion:reduce){.cp-roadline,.cp-float,.cp-float-delay{animation:none!important}.cp-reveal{opacity:1;transform:none;animation:none}}
         @media(max-width:700px){.cp-city{width:80%;right:-15%;height:25%;bottom:28%}.cp-mountain{width:110%;height:35%;bottom:28%}.cp-road{height:42%;width:150vw}.cp-car{left:58%;bottom:4%;height:52px}.cp-gate{font-size:11px}}
       `}</style>
-      <div className="fixed top-0 left-0 right-0 z-50 h-1 bg-white/10"><div className="cp-progress h-full bg-cyan-300" style={{ '--cp-progress': progress } as React.CSSProperties} /></div>
+      <div className="fixed top-0 left-0 right-0 z-50 h-1 bg-white/10"><div className="cp-progress h-full bg-cyan-300" style={{ width: (progress * 100) + '%' }} /></div>
       <section id="home" className="cp-hero flex min-h-screen flex-col">
         <div className="cp-sky"/><div className="cp-mountain"/><div className="cp-city"/><div className="cp-road"/><div className="cp-roadline"/><div className="cp-car"/>
         <header className="relative z-20 mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 md:px-8">
