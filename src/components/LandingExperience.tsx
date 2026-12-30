@@ -74,7 +74,7 @@ export function LandingExperience({ onLaunch }: LandingExperienceProps) {
             <div className="cp-gate cp-float absolute right-[8%] bottom-[5%] rounded-2xl p-5 text-center"><MapPinned className="mx-auto mb-2 text-emerald-300" size={30}/><b>Learning roadmap</b><p className="mt-1 text-xs text-slate-200">Move toward your goal</p></div>
           </div>
         </div>
-        <button onClick={()=>jumpTo('journey')} className="absolute bottom-5 left-1/2 z-10 -translate-x-1/2 text-center text-xs text-white/75"><span className="block mb-1"><ArrowDown className="mx-auto animate-bounce"/></span>Scroll to explore</button>
+        
       </section>
       <section id="journey" className="relative bg-gradient-to-b from-[#07101c] via-[#0c1c30] to-[#081321] px-5 py-24 md:px-8">
         <div className="mx-auto max-w-7xl"><div className="max-w-2xl"><p className="text-xs font-bold uppercase tracking-[.25em] text-cyan-300">Your journey, made clearer</p><h2 className="mt-4 text-4xl font-black md:text-5xl">Three steps. One direction: <span className="text-cyan-300">forward.</span></h2><p className="mt-5 text-slate-300">A practical set of tools to help you understand where you are and plan what comes next.</p></div>
