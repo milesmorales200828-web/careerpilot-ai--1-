@@ -56,7 +56,7 @@ export function LandingExperience({ onLaunch }: LandingExperienceProps) {
         <header className="relative z-20 mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 md:px-8">
           <a href="#home" className="flex items-center gap-3 text-xl font-black tracking-tight"><span className="grid h-11 w-11 place-items-center rounded-full border border-cyan-300/60 bg-slate-950/50 text-cyan-300"><Compass size={27}/></span><span>CareerPilot <b className="text-cyan-300">AI</b></span></a>
           <nav className="cp-nav hidden items-center gap-7 rounded-full px-7 py-3 text-sm text-slate-100 md:flex"><button onClick={()=>jumpTo('home')}>Home</button><button onClick={()=>jumpTo('journey')}>Features</button><button onClick={()=>jumpTo('about')}>About</button></nav>
-          <button onClick={onLaunch} className="rounded-full bg-cyan-300 px-5 py-3 text-sm font-extrabold text-slate-950 shadow-[0_0_28px_#35d9f477] transition hover:scale-105">Launch App <ArrowRight className="ml-2 inline" size={16}/></button>
+          
           <button aria-label="Open menu" className="ml-2 rounded-lg border border-white/20 p-2 md:hidden" onClick={()=>setMenuOpen(!menuOpen)}>☰</button>
         </header>
         {menuOpen && <div className="cp-nav absolute right-5 top-20 z-30 grid gap-3 rounded-xl p-4 md:hidden"><button onClick={()=>jumpTo('journey')}>Features</button><button onClick={()=>jumpTo('about')}>About</button></div>}
