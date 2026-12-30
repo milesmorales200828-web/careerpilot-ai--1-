@@ -1,4 +1,4 @@
-import { Lightbulb, BookOpenCheck, Wrench, ArrowRight } from 'lucide-react';
+import { Lightbulb, ArrowRight } from 'lucide-react';
 
 interface BeginnerErrorExplainerProps {
   error: string;
