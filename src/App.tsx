@@ -14,6 +14,7 @@ import { Sidebar } from './components/Sidebar';
 import { SkillGapModule } from './components/SkillGapModule';
 import { SkillsModule } from './components/SkillsModule';
 import { TopBar } from './components/TopBar';
+import { LandingExperience } from './components/LandingExperience';
 import { createEmptyProfile } from './data/sampleData';
 import { auth, googleProvider } from './lib/firebase';
 import {
@@ -117,6 +118,7 @@ function CareerPilotWorkspace() {
 
   const [profile, setProfile] = useState<UserProfile>(loadInitialGuestProfile);
   const [activeSection, setActiveSection] = useState<AppSection>('dashboard');
+  const [showLanding, setShowLanding] = useState(true);
   const [sectionHistory, setSectionHistory] = useState<AppSection[]>([]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -593,6 +595,10 @@ function CareerPilotWorkspace() {
   };
 
   const profileCompletion = computeProfileCompletion(profile);
+
+  if (showLanding) {
+    return <LandingExperience onLaunch={() => setShowLanding(false)} />;
+  }
 
   return (
     <div className="min-h-screen flex bg-slate-50 dark:bg-[#070B19] text-slate-900 dark:text-slate-100">
