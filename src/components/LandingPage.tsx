@@ -123,10 +123,14 @@ function CareerRoadScene() {
 
     let frame = 0;
     let scrollProgress = 0;
+    let targetScrollProgress = 0;
     const onScroll = () => {
       const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      scrollProgress = Math.min(1, Math.max(0, window.scrollY / max));
-      if (reducedMotion) render();
+      targetScrollProgress = Math.min(1, Math.max(0, window.scrollY / max));
+      if (reducedMotion) {
+        scrollProgress = targetScrollProgress;
+        render();
+      }
     };
     window.addEventListener('scroll', onScroll, { passive: true });
 
@@ -134,15 +138,30 @@ function CareerRoadScene() {
     const render = () => {
       if (!reducedMotion) {
         frame += 0.008;
+        scrollProgress += (targetScrollProgress - scrollProgress) * 0.075;
         beaconCore.rotation.x += 0.006;
         stars.rotation.y = Math.sin(frame * 0.25) * 0.025;
+        beaconCore.scale.setScalar(1 + Math.sin(frame * 1.8) * 0.07);
       }
-      camera.position.x = Math.sin(scrollProgress * Math.PI) * 1.1;
-      camera.position.y = 5.5 - scrollProgress * 1.4;
-      camera.position.z = 13 - scrollProgress * 3.5;
-      camera.lookAt(0, 0, -3 - scrollProgress * 5);
+      // Travel with the page: the camera follows the career road from its
+      // starting point toward the beacon instead of moving only inside the hero.
+      const travel = scrollProgress;
+      camera.position.set(
+        Math.sin(travel * Math.PI * 1.2) * 1.6,
+        5.5 - travel * 1.45,
+        13 - travel * 21,
+      );
+      camera.lookAt(
+        Math.sin(travel * Math.PI * 1.2) * 0.55,
+        0.15 + travel * 1.15,
+        -3 - travel * 15,
+      );
       gates.forEach((gate, index) => {
-        gate.rotation.y = scrollProgress * (index + 1) * 0.18;
+        const milestoneProgress = Math.max(0, Math.min(1, (travel - index * 0.22) * 3.8));
+        gate.rotation.y = milestoneProgress * 0.28;
+        gate.scale.setScalar(0.92 + milestoneProgress * 0.08);
+        const gateMaterial = (gate.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
+        gateMaterial.emissiveIntensity = 0.35 + milestoneProgress * 1.65;
       });
       renderer.render(scene, camera);
       if (!reducedMotion) animationId = window.requestAnimationFrame(render);
@@ -167,7 +186,7 @@ function CareerRoadScene() {
   }, []);
 
   return (
-    <div ref={hostRef} className="absolute inset-0 overflow-hidden" aria-hidden="true">
+    <div ref={hostRef} className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
       {fallback && (
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="h-72 w-72 rounded-full border border-sky-400/20 bg-sky-400/5 shadow-[0_0_100px_rgba(56,189,248,.15)]" />
@@ -179,7 +198,8 @@ function CareerRoadScene() {
 
 export function LandingPage({ onLaunch, onSignIn }: LandingPageProps) {
   return (
-    <div className="min-h-screen overflow-hidden bg-[#070B19] text-slate-100">
+    <div className="relative min-h-screen overflow-x-clip bg-[#070B19] text-slate-100">
+      <CareerRoadScene />
       <header className="relative z-20 mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
         <a href="#home" className="flex items-center gap-3 font-display text-lg font-bold tracking-tight">
           <span className="grid h-10 w-10 place-items-center rounded-xl border border-sky-400/30 bg-sky-400/10 text-sky-300">✦</span>
@@ -193,9 +213,8 @@ export function LandingPage({ onLaunch, onSignIn }: LandingPageProps) {
         <button onClick={onLaunch} className="rounded-full border border-sky-300/40 bg-sky-400/10 px-4 py-2 text-sm font-semibold text-sky-200 transition hover:bg-sky-400/20">Open app <span aria-hidden="true">↗</span></button>
       </header>
 
-      <main id="home">
+      <main id="home" className="relative z-10">
         <section className="relative isolate flex min-h-[760px] items-center">
-          <CareerRoadScene />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070B19] via-[#070B19]/90 to-transparent" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#070B19] to-transparent" />
           <div className="relative z-10 mx-auto grid w-full max-w-7xl gap-10 px-5 pb-24 pt-16 sm:px-8 lg:grid-cols-[1.05fr_.95fr] lg:items-center">
@@ -274,7 +293,7 @@ export function LandingPage({ onLaunch, onSignIn }: LandingPageProps) {
           <button onClick={onLaunch} className="mt-9 rounded-full bg-gradient-to-r from-sky-400 to-indigo-500 px-8 py-4 text-sm font-bold text-[#07101f] shadow-[0_12px_40px_rgba(56,189,248,.2)]">Open CareerPilot AI →</button>
         </section>
       </main>
-      <footer className="border-t border-white/[0.07] px-5 py-8 text-center text-xs text-slate-500">© {new Date().getFullYear()} CareerPilot AI. Build your path, one step at a time.</footer>
+      <footer className="relative z-10 border-t border-white/[0.07] px-5 py-8 text-center text-xs text-slate-500">© {new Date().getFullYear()} CareerPilot AI. Build your path, one step at a time.</footer>
     </div>
   );
 }
