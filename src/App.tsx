@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { AssistantModule } from './components/AssistantModule';
 import { DashboardModule } from './components/DashboardModule';
+import { LandingPage } from './components/LandingPage';
 import { ClassroomModule } from './components/ClassroomModule';
 import { EligibilityModule } from './components/EligibilityModule';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -129,6 +130,7 @@ function CareerPilotWorkspace() {
 
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [hasEnteredApp, setHasEnteredApp] = useState(false);
   const [authBannerError, setAuthBannerError] = useState<string | null>(null);
 
   const [aiRoles, setAiRoles] = useState<JobRoleGuidance[]>([]);
@@ -593,6 +595,10 @@ function CareerPilotWorkspace() {
   };
 
   const profileCompletion = computeProfileCompletion(profile);
+
+  if (!authLoading && !user && !hasEnteredApp) {
+    return <LandingPage onLaunch={() => setHasEnteredApp(true)} onSignIn={() => void handleSignIn()} />;
+  }
 
   return (
     <div className="min-h-screen flex bg-slate-50 dark:bg-[#070B19] text-slate-900 dark:text-slate-100">
