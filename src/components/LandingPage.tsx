@@ -49,13 +49,13 @@ function CareerRoadScene() {
     const roadCurve = new THREE.CatmullRomCurve3(roadPoints);
     const road = new THREE.Mesh(
       new THREE.TubeGeometry(roadCurve, 100, 0.11, 10, false),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x075985, emissiveIntensity: 1.5, metalness: 0.45, roughness: 0.3 }),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x075985, emissiveIntensity: 3.2, metalness: 0.45, roughness: 0.3 }),
     );
     scene.add(road);
 
     const roadGlow = new THREE.Mesh(
       new THREE.TubeGeometry(roadCurve, 100, 0.24, 8, false),
-      new THREE.MeshBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.16 }),
+      new THREE.MeshBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.34 }),
     );
     scene.add(roadGlow);
 
@@ -65,7 +65,7 @@ function CareerRoadScene() {
       const material = new THREE.MeshStandardMaterial({
         color: 0xfbbf24,
         emissive: 0xf59e0b,
-        emissiveIntensity: 0.35 + index * 0.2,
+        emissiveIntensity: 1.1 + index * 0.25,
         metalness: 0.65,
         roughness: 0.28,
       });
@@ -215,8 +215,8 @@ export function LandingPage({ onLaunch, onSignIn }: LandingPageProps) {
 
       <main id="home" className="relative z-10">
         <section className="relative isolate flex min-h-[760px] items-center">
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070B19] via-[#070B19]/90 to-transparent" />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#070B19] to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070B19]/55 via-[#070B19]/35 to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-[#070B19]/65 to-transparent" />
           <div className="relative z-10 mx-auto grid w-full max-w-7xl gap-10 px-5 pb-24 pt-16 sm:px-8 lg:grid-cols-[1.05fr_.95fr] lg:items-center">
             <div className="max-w-2xl">
               <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-sky-300/20 bg-sky-300/[0.07] px-4 py-2 text-xs font-semibold uppercase tracking-[.2em] text-sky-200">
@@ -261,7 +261,7 @@ export function LandingPage({ onLaunch, onSignIn }: LandingPageProps) {
           </div>
         </section>
 
-        <section id="features" className="border-y border-white/[0.07] bg-gradient-to-b from-[#0b1328] to-[#070B19]">
+        <section id="features" className="border-y border-white/[0.07] bg-gradient-to-b from-[#0b1328]/85 to-[#070B19]/75">
           <div className="mx-auto grid max-w-7xl gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[.8fr_1.2fr] lg:items-center">
             <div>
               <p className="text-xs font-bold uppercase tracking-[.25em] text-indigo-300">Your career co-pilot</p>
