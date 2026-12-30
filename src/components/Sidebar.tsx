@@ -3,9 +3,7 @@ import {
   BookOpen,
   Briefcase,
   GraduationCap,
-  MessageSquare,
   Search,
-  UserCheck,
   LayoutDashboard,
   Sparkles,
   Wrench,
@@ -26,13 +24,11 @@ interface SidebarProps {
 
 const NAV_ITEMS: { id: AppSection; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'profile', label: 'User Profile', icon: UserCheck },
   { id: 'skills', label: 'Skill Assessment', icon: Wrench },
   { id: 'eligibility', label: 'AI Eligibility', icon: Sparkles },
   { id: 'search', label: 'Job Search', icon: Search },
   { id: 'gap', label: 'Skill Gap Analysis', icon: BarChart3 },
   { id: 'resources', label: 'RESOURCES', icon: BookOpen },
-  { id: 'assistant', label: 'Career Assistant', icon: MessageSquare },
   { id: 'classroom', label: 'AI Classroom', icon: GraduationCap },
 ];
 
